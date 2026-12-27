@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">DSA Everyday</string>
+    <string name="service_label">DSA Everyday app lock</string>
+    <string name="service_description">Notices when you open an app you chose to block, and shows the lock screen until today\'s LeetCode problem is solved. It sees only which app is open, not what is on the screen or what you type.</string>
+    <string name="widget_label">NeetCode progress</string>
+</resources>

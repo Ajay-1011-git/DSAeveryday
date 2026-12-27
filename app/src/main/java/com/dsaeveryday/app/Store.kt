@@ -1,0 +1,93 @@
+package com.dsaeveryday.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Settings and progress, kept on the phone in SharedPreferences. */
+class Store private constructor(private val ctx: Context) {
+    private val prefs = ctx.getSharedPreferences("dsa", Context.MODE_PRIVATE)
+
+    val problems: List<Problem> by lazy {
+        ctx.resources.openRawResource(R.raw.neetcode150).bufferedReader().readLines().filter { it.isNotBlank() }.map {
+            val f = it.split('\t')
+            Problem(f[0], f[1], f[2], f[3], f[4], f[5] == "1")
+        }
+    }
+
+    var username: String
+        get() = prefs.getString("username", "")!!
+        set(v) = prefs.edit().putString("username", v).apply()
+    var blocked: Set<String>
+        get() = prefs.getStringSet("blocked", emptySet())!!.toSet()
+        set(v) = prefs.edit().putStringSet("blocked", v).apply()
+    var goal: Int
+        get() = prefs.getInt("goal", 1)
+        set(v) = prefs.edit().putInt("goal", v).apply()
+    var dayStartHour: Int
+        get() = prefs.getInt("dayStart", 6)
+        set(v) = prefs.edit().putInt("dayStart", v).apply()
+    var hasPremium: Boolean
+        get() = prefs.getBoolean("premium", false)
+        set(v) = prefs.edit().putBoolean("premium", v).apply()
+    /** Minutes after midnight. */
+    var reminder: Int
+        get() = prefs.getInt("reminder", 18 * 60)
+        set(v) = prefs.edit().putInt("reminder", v).apply()
+
+    var askedNotifications: Boolean
+        get() = prefs.getBoolean("askedNotifications", false)
+        set(v) = prefs.edit().putBoolean("askedNotifications", v).apply()
+
+    val rules get() = Rules(problems, Config(goal, dayStartHour, hasPremium))
+
+    /** Nothing is blocked until there is an account to check, so setup can never trap you. */
+    val ready get() = username.isNotEmpty()
+
+    fun locked() = ready && rules.locked(state(), now())
+
+    /** Rules can always be made stricter. They can only be relaxed before setup or once today is done. */
+    fun mayRelax() = !ready || rules.doneToday(state(), now())
+
+    @Synchronized
+    fun state(): State {
+        val j = JSONObject(prefs.getString("state", null) ?: return State())
+        val solved = j.getJSONObject("solved")
+        val credits = j.getJSONArray("credits")
+        fun days(k: String) = j.getJSONArray(k).let { a -> List(a.length()) { LocalDate.parse(a.getString(it)) } }
+        return State(
+            solved = solved.keys().asSequence().associateWith { solved.getLong(it) },
+            credits = List(credits.length()) {
+                val c = credits.getJSONArray(it)
+                Credit(LocalDate.parse(c.getString(0)), c.getString(1), Kind.valueOf(c.getString(2)))
+            },
+            doneDays = days("doneDays").toSet(),
+            lastProcessed = j.getLong("lastProcessed"),
+            passes = days("passes"),
+            passUntil = j.getLong("passUntil"),
+        )
+    }
+
+    @Synchronized
+    fun update(change: (State) -> State): State {
+        val s = change(state())
+        val j = JSONObject()
+            .put("solved", JSONObject(s.solved))
+            .put("credits", JSONArray(s.credits.map { JSONArray(listOf(it.day.toString(), it.slug, it.kind.name)) }))
+            .put("doneDays", JSONArray(s.doneDays.map { it.toString() }))
+            .put("lastProcessed", s.lastProcessed)
+            .put("passes", JSONArray(s.passes.map { it.toString() }))
+            .put("passUntil", s.passUntil)
+        prefs.edit().putString("state", j.toString()).commit()
+        return s
+    }
+
+    companion object {
+        @Volatile private var instance: Store? = null
+        fun get(ctx: Context) = instance ?: synchronized(this) {
+            instance ?: Store(ctx.applicationContext).also { instance = it }
+        }
+        fun now() = System.currentTimeMillis() / 1000
+    }
+}
