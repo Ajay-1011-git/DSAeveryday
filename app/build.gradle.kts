@@ -30,7 +30,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Personal app, installed directly on one phone, so the local debug key is enough.
+            // Signed with this computer's debug key. Updates only install over a copy signed with the same key, so keep it.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -42,6 +42,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+// Keeps the one copy people download in step with the code.
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    doLast {
+        layout.buildDirectory.file("outputs/apk/release/app-release.apk").get().asFile
+            .copyTo(rootProject.file("DSA-Everyday.apk"), overwrite = true)
+    }
 }
 
 dependencies { testImplementation("junit:junit:4.13.2") }

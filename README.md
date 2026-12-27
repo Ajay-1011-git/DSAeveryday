@@ -2,15 +2,21 @@
 
 An Android app that keeps your social apps, and any others you choose, locked until LeetCode shows you've solved today's problems. It works with the NeetCode 150 and the NeetCode 250.
 
+## Get the app
+
+[**DSA-Everyday.apk**](DSA-Everyday.apk) is always the latest version. It's about 0.2 MB and runs on Android 8 and newer.
+
 ## Put it on your phone
+
+You need a computer with [Android's platform tools](https://developer.android.com/tools/releases/platform-tools), which include `adb`.
 
 1. On the phone, open **Settings > About phone** and tap **Build number** seven times.
 2. Search Settings for **USB debugging** and turn it on. (Xiaomi, Redmi and POCO phones also need **Install via USB**.)
-3. Connect the phone to this Mac with a USB cable and tap **Allow** on the phone.
-4. In Terminal, from this folder, run:
+3. Connect the phone to the computer with a USB cable and tap **Allow** on the phone.
+4. In a terminal, in the folder with the APK, run:
 
    ```bash
-   ~/Library/Android/sdk/platform-tools/adb install -r DSA-Everyday.apk
+   adb install -r DSA-Everyday.apk
    ```
 
 5. Open **DSA Everyday** on the phone. A short guide sets everything up and opens each phone setting for you. You can run it again from **Setup guide** at the bottom of the app.
@@ -18,7 +24,7 @@ An Android app that keeps your social apps, and any others you choose, locked un
 7. Open **See all problems**. Your 20 most recent accepted LeetCode solutions are already matched; tick any older ones yourself.
 8. Turn USB debugging off again.
 
-Installing over USB is the reliable way. Android may block this kind of app if you send the file to the phone and open it there.
+Installing over USB is the reliable way. The app needs accessibility access to see which app is open, and in some countries, including India, Google Play Protect may block apps like that when the file comes from a browser, a chat or a file manager. If it does install that way, the setup guide shows the extra step Android asks for.
 
 If the lock stops working after a while, the phone's battery saver is probably closing it: open **Setup guide** and turn on **Keep it running**.
 
@@ -54,8 +60,10 @@ It updates when you turn the screen on and about every 30 minutes. If you pick a
 The rules are in `app/src/main/java/com/dsaeveryday/app/Rules.kt`, with tests in `app/src/test`. To rebuild:
 
 ```bash
-JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleRelease && cp app/build/outputs/apk/release/app-release.apk DSA-Everyday.apk
+JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleRelease
 ```
+
+This also refreshes `DSA-Everyday.apk`.
 
 Then install again as in step 4. Your progress is kept.
 
