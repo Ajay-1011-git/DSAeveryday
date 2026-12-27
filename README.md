@@ -34,7 +34,7 @@ If the lock stops working after a while, the phone's battery saver is probably c
 
 ## Rules
 
-- The daily goal is 3 problems. You can set it from 1 to 4. Anything extra still counts towards the list.
+- The daily goal is 3 problems. You can change it from 1 to 4 at any time. A higher number counts at once; a lower one starts the next day, unless today is already done. Anything extra still counts towards the list.
 - The day runs from 6 am to 6 am, so solving at 1 am still counts for the evening before.
 - Only an accepted LeetCode solution to a problem on your list unlocks. Ticking a box doesn't.
 - Repeating an old problem counts, up to twice a week.
