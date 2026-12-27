@@ -44,8 +44,6 @@ class LockActivity : Activity() {
         val rules = store.rules
         val now = Store.now()
         val left = rules.leftToday(s, now)
-        val total = store.problems.size
-        val solved = store.problems.count { it.slug in s.solved }
         art = HeroArt()
 
         val page = column().apply { gravity = Gravity.BOTTOM }
@@ -57,7 +55,7 @@ class LockActivity : Activity() {
         page.addView(subline.top(8))
         whileLocked = column()
         page.addView(whileLocked)
-        whileLocked.addView(problemWindow(rules.nextProblem(s), solved, total).top(24))
+        whileLocked.addView(problemWindow(store).top(24))
 
         status = text("", 15f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         whileLocked.addView(status.top(20))
@@ -79,7 +77,12 @@ class LockActivity : Activity() {
     }
 
     /** Laid out like a command window with today's problem as the selected line. */
-    private fun problemWindow(p: Problem?, solved: Int, total: Int) = card().apply {
+    private fun problemWindow(store: Store): LinearLayout = card().apply {
+        val s = store.state()
+        val rules = store.rules
+        val p = rules.nextProblem(s)
+        val total = store.problems.size
+        val solved = store.problems.count { it.slug in s.solved }
         setPadding(dp(8), dp(8), dp(8), dp(8))
         addView(line(
             text("Today", 14f, R.color.ash).apply { layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f) },
@@ -96,7 +99,23 @@ class LockActivity : Activity() {
             background = KeyDrawable(context, getColor(R.color.ember), 10f, ring = 0x66FF6363)
             setPadding(dp(14), dp(14), dp(14), dp(14))
         })
-        addView(text(if (p == null) "Repeats count now that you've solved everything available" else "${total - solved} problem${if (total - solved == 1) "" else "s"} still pending", 14f, R.color.ash).apply { setPadding(dp(12), dp(12), dp(12), dp(6)) })
+        val note = if (p == null) "Repeats count now that you've solved everything available" else "${total - solved} problem${if (total - solved == 1) "" else "s"} still pending"
+        addView(line(
+            text(note, 14f, R.color.ash).apply { layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f) },
+        ).apply {
+            setPadding(dp(12), dp(8), dp(4), dp(4))
+            minimumHeight = dp(56)
+            if (rules.canSkip(s)) addView(button("Skip", primary = false) {
+                store.update(rules::skip)
+                ProgressWidget.refresh(context)
+                whileLocked.removeViewAt(0)
+                whileLocked.addView(problemWindow(store).top(24), 0)
+            }.apply {
+                contentDescription = "Skip this problem for now"
+                minHeight = dp(48); minimumHeight = dp(48)
+                layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+            })
+        })
     }
 
     private fun check() {

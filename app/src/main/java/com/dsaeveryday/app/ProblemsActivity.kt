@@ -32,7 +32,7 @@ class ProblemsActivity : Activity() {
             recount()
             val card = card().apply { setPadding(dp(6), dp(6), dp(16), dp(6)) }
             val rows = problems.map { p ->
-                val row = problemRow(p, p.slug in s.solved, ::recount)
+                val row = problemRow(p, p.slug in s.solved, p.slug in s.skipped && p.slug !in s.solved, ::recount)
                 card.addView(row)
                 row to "${p.title} ${p.id} ${p.category} ${p.difficulty}".lowercase()
             }
@@ -63,7 +63,7 @@ class ProblemsActivity : Activity() {
         return groups.any { it.view.visibility == View.VISIBLE }
     }
 
-    private fun problemRow(p: Problem, solved: Boolean, changed: () -> Unit): View {
+    private fun problemRow(p: Problem, solved: Boolean, skipped: Boolean, changed: () -> Unit): View {
         val box = keyCheck("${p.title} solved", solved)
         box.setOnClickListener {
             val now = Store.now()
@@ -83,7 +83,7 @@ class ProblemsActivity : Activity() {
             setPadding(dp(4), dp(10), dp(8), dp(10))
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
             addView(text(p.title))
-            addView(text(p.difficulty + if (p.premium) ", needs LeetCode Premium" else "", 13f, R.color.ash))
+            addView(text(p.difficulty + (if (p.premium) ", needs LeetCode Premium" else "") + if (skipped) ", skipped" else "", 13f, R.color.ash))
             setBackgroundResource(R.drawable.row_press)
             isClickable = true
             isFocusable = true

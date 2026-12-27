@@ -65,7 +65,14 @@ class MainActivity : Activity() {
                 text(p.title, 24f, face = Face.MEDIUM).top(4),
                 badges(p).top(12),
                 button("Open on LeetCode", primary = false) { openProblem(p.slug) }.top(20),
-            ))
+            ).apply {
+                if (rules.canSkip(s)) addView(button("Skip for now", primary = false) { store.update(rules::skip); changed() }.top(8))
+                val waiting = rules.skipped(s).size
+                if (waiting > 0) {
+                    addView(text("$waiting skipped. ${if (waiting == 1) "It comes" else "They come"} back after the rest of the list.", 14f, R.color.ash).top(16))
+                    addView(button("Bring back skipped", primary = false) { store.update { it.copy(skipped = emptyList()) }; changed() }.top(10))
+                }
+            })
         }
         body.addView(progress(s, rules, now).top(12))
         if (store.ready) {

@@ -43,6 +43,8 @@ data class State(
     /** The day each emergency pass was used. */
     val passes: List<LocalDate> = emptyList(),
     val passUntil: Long = 0,
+    /** Problems put off for later, oldest skip first. */
+    val skipped: List<String> = emptyList(),
 )
 
 class Rules(val problems: List<Problem>, val cfg: Config) {
@@ -55,7 +57,22 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
 
     fun available() = problems.filter { cfg.hasPremium || !it.premium }
 
-    fun nextProblem(s: State): Problem? = available().firstOrNull { it.slug !in s.solved }
+    /** The first unsolved problem in list order. Skipped ones wait until nothing else is left. */
+    fun nextProblem(s: State): Problem? {
+        val left = available().filter { it.slug !in s.solved }
+        return left.firstOrNull { it.slug !in s.skipped } ?: left.minByOrNull { s.skipped.indexOf(it.slug) }
+    }
+
+    /** Skipped problems that are still unsolved. */
+    fun skipped(s: State) = available().filter { it.slug in s.skipped && it.slug !in s.solved }
+
+    /** Changes only which problem is suggested. Today's goal stays the same, so skipping never unlocks anything. */
+    fun skip(s: State): State {
+        val slug = nextProblem(s)?.slug ?: return s
+        return s.copy(skipped = s.skipped - slug + slug)
+    }
+
+    fun canSkip(s: State) = available().count { it.slug !in s.solved } > 1
 
     /** Counts new submissions. Running it twice on the same list changes nothing. */
     fun apply(start: State, submissions: List<Submission>, now: Long): State {

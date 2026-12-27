@@ -93,6 +93,33 @@ class RulesTest {
         assertEquals("b", Rules(list, Config(hasPremium = true, zone = zone)).nextProblem(s)?.slug)
     }
 
+    @Test fun skippingSuggestsTheNextProblemButStaysLocked() {
+        val s = rules.skip(started)
+        assertEquals("c", rules.nextProblem(s)?.slug)
+        assertTrue(rules.locked(s, at(28, 10)))
+        assertEquals(1, rules.leftToday(s, at(28, 10)))
+    }
+
+    @Test fun skippedProblemsComeBackInOrderWhenNothingElseIsLeft() {
+        var s = started.copy(solved = mapOf("d" to 1L, "e" to 1L, "f" to 1L))
+        s = rules.skip(rules.skip(s))
+        assertEquals("a", rules.nextProblem(s)?.slug)
+        // Skipping again moves on to the other one instead of getting stuck.
+        assertEquals("c", rules.nextProblem(rules.skip(s))?.slug)
+    }
+
+    @Test fun aSkippedProblemStillCountsWhenSolved() {
+        val s = rules.apply(rules.skip(started), listOf(sub("a", at(28, 10))), at(28, 11))
+        assertFalse(rules.locked(s, at(28, 11)))
+        assertEquals(Kind.NEW, s.credits.single().kind)
+        assertTrue(rules.skipped(s).isEmpty())
+    }
+
+    @Test fun theLastProblemCannotBeSkipped() {
+        assertTrue(rules.canSkip(started))
+        assertFalse(rules.canSkip(started.copy(solved = listOf("a", "c", "d", "e").associateWith { 1L })))
+    }
+
     @Test fun repeatsAreUnlimitedWhenNothingNewIsLeft() {
         var s = started.copy(solved = rules.available().associate { it.slug to 1L })
         for (d in 28..31) s = rules.apply(s, listOf(sub("a", at(d, 10))), at(d, 11))

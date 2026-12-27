@@ -66,6 +66,8 @@ class Store private constructor(private val ctx: Context) {
             lastProcessed = j.getLong("lastProcessed"),
             passes = days("passes"),
             passUntil = j.getLong("passUntil"),
+            // Missing in data saved by version 1.3 and older.
+            skipped = j.optJSONArray("skipped")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
         )
     }
 
@@ -79,6 +81,7 @@ class Store private constructor(private val ctx: Context) {
             .put("lastProcessed", s.lastProcessed)
             .put("passes", JSONArray(s.passes.map { it.toString() }))
             .put("passUntil", s.passUntil)
+            .put("skipped", JSONArray(s.skipped))
         prefs.edit().putString("state", j.toString()).commit()
         return s
     }

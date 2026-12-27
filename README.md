@@ -27,6 +27,7 @@ If the lock stops working after a while, the phone's battery saver is probably c
 - The day runs from 6 am to 6 am, so solving at 1 am still counts for the evening before.
 - Only an accepted LeetCode solution to a NeetCode 150 problem unlocks. Ticking a box doesn't.
 - Repeating an old problem counts, up to twice a week.
+- Skipping a problem suggests the next one, but you still have to solve one. Skipped problems come back after the rest of the list. Any NeetCode 150 problem counts, not only the suggested one.
 - Two emergency passes a week, 15 minutes each.
 - Rules can be made stricter any time, but easier only once today is done.
 - Seven of the 150 need LeetCode Premium. They're never suggested unless you turn on "I have LeetCode Premium".
