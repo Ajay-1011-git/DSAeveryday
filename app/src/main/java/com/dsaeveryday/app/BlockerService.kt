@@ -27,7 +27,8 @@ class BlockerService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
         val pkg = front ?: return
         val store = Store.get(this)
-        if (pkg !in store.blocked) return
+        // Checked here as well as in the picker, so an essential app can never be covered.
+        if (pkg !in store.blocked || !SocialApps.canLock(this, pkg)) return
         if (store.locked()) startActivity(LockActivity.intent(this, pkg))
         // Allowed for now: look again, in case a pass runs out or a new day starts while it is open.
         else handler.postDelayed(::check, RECHECK_MS)

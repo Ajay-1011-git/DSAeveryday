@@ -3,12 +3,10 @@ package com.dsaeveryday.app
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 
 /** Choose which apps stay locked until today's problem is solved. */
 class AppsActivity : Activity() {
@@ -16,57 +14,48 @@ class AppsActivity : Activity() {
         super.onCreate(b)
         val store = Store.get(this)
         val blockedBefore = store.blocked
-        val page = column(20)
-        page.addView(text("Blocked apps", 28f, bold = true))
-        page.addView(text("These stay locked each day until you've solved your problem. Add your browser too if you use social media there.", 15f, R.color.muted).top(this, 6))
-
+        val page = column()
+        page.addView(titleBar("Blocked apps"))
+        page.addView(text("Ticked apps stay locked each day until you've solved your problem. Only social media is listed. Calls, messages, maps, payments and everything else always work.", 15f, R.color.ash).top(16))
         val apps = packageManager.queryIntentActivities(launcher(), 0)
             .map { it.activityInfo }.distinctBy { it.packageName }
-            .filter { it.packageName !in neverBlock() }
+            .filter { SocialApps.canLock(this, it.packageName) }
             .map { it to it.applicationInfo.loadLabel(packageManager).toString() }
-            .sortedWith(compareBy({ it.first.packageName !in blockedBefore && it.first.packageName !in SOCIAL }, { it.second.lowercase() }))
+            .sortedWith(compareBy({ it.first.packageName !in blockedBefore && it.first.packageName !in SocialApps.DEFAULT }, { it.second.lowercase() }))
 
+        val card = card().apply { setPadding(dp(16), dp(6), dp(6), dp(6)) }
         for ((info, name) in apps) {
             val pkg = info.packageName
-            val box = CheckBox(this).apply {
-                isChecked = pkg in blockedBefore
-                contentDescription = "Block $name"
-                minHeight = dp(48)
-                minWidth = dp(48)
-            }
+            val box = keyCheck("Block $name", pkg in blockedBefore)
             box.setOnClickListener {
                 // Apps added during this visit can be removed again, in case of a wrong tap.
                 if (box.isChecked) store.blocked += pkg
                 else if (store.mayRelax() || pkg !in blockedBefore) store.blocked -= pkg
                 else { box.isChecked = true; cantRelax() }
             }
-            page.addView(LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
+            val row = line(
+                ImageView(this).apply {
+                    setImageDrawable(info.loadIcon(packageManager))
+                    layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+                },
+                text(name).apply {
+                    setPadding(dp(14), 0, dp(8), 0)
+                    layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                box,
+            ).apply {
                 minimumHeight = dp(60)
-                addView(ImageView(context).apply { setImageDrawable(info.loadIcon(packageManager)) }, LinearLayout.LayoutParams(dp(36), dp(36)))
-                addView(text(name).apply { setPadding(dp(14), 0, dp(8), 0) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(box)
                 setOnClickListener { box.performClick() }
-            })
+            }
+            card.addView(row)
         }
-        setInsetContent(ScrollView(this).apply { addView(page) })
+        if (apps.isEmpty()) page.addView(text("No social media apps found on this phone. Install one and it will show up here.", 16f).top(24))
+        else page.addView(card.top(20))
+
+        page.onInsets { l, t, r, bottom -> setPadding(l + dp(16), t + dp(12), r + dp(16), bottom + dp(24)) }
+        setContentView(scrolling(page))
     }
 
     private fun launcher() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-
-    /** Blocking these could leave the phone unusable, or stop you from making a call. */
-    private fun neverBlock(): Set<String> {
-        val home = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-        val phone = packageManager.queryIntentActivities(Intent(Intent.ACTION_DIAL), 0)
-        return (home + phone).map { it.activityInfo.packageName }.toSet() + packageName + "com.android.settings"
-    }
-
-    companion object {
-        /** Chosen for you at setup when installed. YouTube is left out because the NeetCode videos are there. */
-        val SOCIAL = setOf(
-            "com.instagram.android", "com.facebook.katana", "com.facebook.lite", "com.zhiliaoapp.musically",
-            "com.ss.android.ugc.trill", "com.snapchat.android", "com.twitter.android", "com.reddit.frontpage",
-            "com.instagram.barcelona", "com.pinterest", "com.tumblr", "com.bereal.ft", "tv.twitch.android.app",
-        )
-    }
 }

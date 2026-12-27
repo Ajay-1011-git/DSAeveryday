@@ -16,6 +16,11 @@ import kotlin.concurrent.thread
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        Fonts.load(this)
+        // Version 1.1 and older allowed any app to be chosen.
+        val store = Store.get(this)
+        val allowed = store.blocked.filter { SocialApps.canLock(this, it) }.toSet()
+        if (allowed != store.blocked) store.blocked = allowed
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(Reminder.CHANNEL, "Daily reminder", NotificationManager.IMPORTANCE_HIGH)
         )
@@ -69,6 +74,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val open = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = android.app.Notification.Builder(ctx, Reminder.CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
+            .setColor(ctx.getColor(R.color.coral))
             .setContentTitle(next?.let { "Today: ${it.title}" } ?: "Repeat one problem today")
             .setContentText("$left of ${store.problems.size} problems left. Your apps unlock when it's solved.")
             .setContentIntent(open)

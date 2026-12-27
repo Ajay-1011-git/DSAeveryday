@@ -14,7 +14,7 @@ An Android app that keeps your social apps locked until LeetCode shows you solve
    ```
 
 5. Open **DSA Everyday** on the phone and follow the steps: LeetCode username, then the Accessibility switch.
-6. Check **Blocked apps** and add the widget.
+6. Check **Blocked apps** and add the widget. Only social media can be locked. Calls, messages, WhatsApp, maps, payments and everything else always work.
 7. Open **See all problems**. Your 20 most recent accepted LeetCode solutions are already matched; tick any older ones yourself.
 8. Turn USB debugging off again.
 
@@ -40,3 +40,7 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleRelea
 ```
 
 Then install again as in step 4. Your progress is kept.
+
+## Fonts
+
+Inter and Geist Mono, both under the SIL Open Font License. The licence texts are in `licenses/`.

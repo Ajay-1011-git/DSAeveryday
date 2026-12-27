@@ -29,6 +29,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:screenOrientation="portrait"
             android:exported="true"
             android:launchMode="singleTop">
             <intent-filter>
@@ -36,10 +37,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ProblemsActivity" android:exported="false" />
-        <activity android:name=".AppsActivity" android:exported="false" />
+        <activity android:name=".ProblemsActivity"
+            android:screenOrientation="portrait" android:exported="false" />
+        <activity android:name=".AppsActivity"
+            android:screenOrientation="portrait" android:exported="false" />
         <activity
             android:name=".LockActivity"
+            android:screenOrientation="portrait"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"

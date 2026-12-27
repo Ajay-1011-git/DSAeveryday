@@ -1,19 +1,28 @@
 package com.dsaeveryday.app
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
-import android.widget.ScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.concurrent.thread
 
 /** Shown on top of a blocked app. Checks LeetCode by itself and opens the app if today is done. */
 class LockActivity : Activity() {
+    private lateinit var headline: TextView
+    private lateinit var subline: TextView
     private lateinit var status: TextView
+    /** Everything that stops making sense the moment it unlocks. */
+    private lateinit var whileLocked: LinearLayout
     private lateinit var checkButton: Button
+    private lateinit var art: HeroArt
     private var target = ""
     private var checking = false
 
@@ -37,34 +46,57 @@ class LockActivity : Activity() {
         val left = rules.leftToday(s, now)
         val total = store.problems.size
         val solved = store.problems.count { it.slug in s.solved }
+        art = HeroArt()
 
-        val page = column(24).apply { gravity = Gravity.CENTER_VERTICAL }
-        page.addView(text("${appName(target)} is locked", 30f, bold = true))
-        page.addView(text(if (left == 1) "Solve 1 problem to unlock it for today." else "Solve $left problems to unlock it for today.", 17f, R.color.muted).top(this, 6))
+        val page = column().apply { gravity = Gravity.BOTTOM }
+        icon()?.let { page.addView(it) }
+        headline = text("${appName()} is locked", 40f)
+        page.addView(headline.top(20))
+        subline = text(if (left == 1) "Solve 1 problem to unlock it for today." else "Solve $left problems to unlock it for today.", 16f, R.color.ash)
+        subline.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        page.addView(subline.top(8))
+        whileLocked = column()
+        page.addView(whileLocked)
+        whileLocked.addView(problemWindow(rules.nextProblem(s), solved, total).top(24))
 
-        val next = rules.nextProblem(s)
-        val card = card()
-        if (next != null) {
-            card.addView(text(next.title, 20f, bold = true))
-            card.addView(text("${next.difficulty}, ${next.category}", 14f, R.color.muted).top(this, 2))
-        } else card.addView(text("Repeat any NeetCode problem", 20f, bold = true))
-        card.addView(text("$solved of $total solved, ${total - solved} still pending", 14f, R.color.locked).top(this, 10))
-        page.addView(card.top(this, 24))
-
-        status = text("", 15f, R.color.muted).top(this, 20)
-        page.addView(status)
-        checkButton = button("I solved it, check again") { check() }.top(this, 12)
-        page.addView(checkButton)
+        status = text("", 15f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        whileLocked.addView(status.top(20))
+        checkButton = button("I solved it, check again") { check() }
+        whileLocked.addView(checkButton.top(12))
 
         val passes = rules.passesLeft(s, now)
-        if (passes > 0) page.addView(button("Emergency: open for ${Rules.PASS_MINUTES} minutes ($passes left this week)", primary = false) {
+        if (passes > 0) whileLocked.addView(button("Emergency pass for ${Rules.PASS_MINUTES} minutes", primary = false) {
             store.update { rules.usePass(it, Store.now()) }
             openTarget()
-        }.top(this, 10)) else page.addView(text("No emergency passes left this week.", 14f, R.color.muted).top(this, 14))
-        page.addView(button("Close", primary = false) { goHome() }.top(this, 10))
+        }.top(8))
+        whileLocked.addView(button("Close", primary = false) { goHome() }.top(8))
+        whileLocked.addView(meta(if (passes == 0) "no passes left this week" else "$passes pass${if (passes == 1) "" else "es"} left this week").apply { gravity = Gravity.CENTER }.top(16))
 
-        setInsetContent(ScrollView(this).apply { isFillViewport = true; addView(page) })
+        page.onInsets { l, t, r, b -> setPadding(l + dp(16), t + dp(64), r + dp(16), b + dp(16)) }
+        page.background = art
+        setContentView(scrolling(page))
         check()
+    }
+
+    /** Laid out like a command window with today's problem as the selected line. */
+    private fun problemWindow(p: Problem?, solved: Int, total: Int) = card().apply {
+        setPadding(dp(8), dp(8), dp(8), dp(8))
+        addView(line(
+            text("Today", 14f, R.color.ash).apply { layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f) },
+            text("$solved/$total solved", 12f, R.color.ash, Face.MONO),
+        ).apply { setPadding(dp(12), dp(6), dp(12), dp(12)) })
+        addView(line(
+            column().apply {
+                addView(text(p?.title ?: "Repeat any NeetCode problem", 20f, face = Face.MEDIUM))
+                if (p != null) addView(text("${p.difficulty}, ${p.category}", 14f, R.color.mist).top(2))
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            },
+        ).apply {
+            if (p != null) addView(text("#${p.id}", 12f, R.color.mist, Face.MONO))
+            background = KeyDrawable(context, getColor(R.color.ember), 10f, ring = 0x66FF6363)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        })
+        addView(text(if (p == null) "Repeats count now that you've solved everything available" else "${total - solved} problem${if (total - solved == 1) "" else "s"} still pending", 14f, R.color.ash).apply { setPadding(dp(12), dp(12), dp(12), dp(6)) })
     }
 
     private fun check() {
@@ -78,11 +110,23 @@ class LockActivity : Activity() {
                 checking = false
                 if (isDestroyed) return@runOnUiThread
                 checkButton.isEnabled = true
-                if (message != null) status.text = message
-                else if (hasWindowFocus()) openTarget()
-                else finish()
+                if (message != null) status.text = message else celebrate()
             }
         }
+    }
+
+    /** The coral turns blue for a moment before the app opens. */
+    private fun celebrate() {
+        headline.text = "Unlocked"
+        subline.text = "Solved. Your apps are open for today."
+        // Invisible, not gone, so the headline stays put. Nothing left to tap, so no pass is wasted.
+        whileLocked.visibility = View.INVISIBLE
+        art.animateTo(1f, 500)
+        val animated = ValueAnimator.areAnimatorsEnabled()
+        headline.postDelayed({
+            if (isDestroyed || isFinishing) return@postDelayed
+            if (hasWindowFocus()) openTarget() else finish()
+        }, if (animated) 900 else 0)
     }
 
     private fun openTarget() {
@@ -99,9 +143,19 @@ class LockActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = goHome()
 
-    private fun appName(pkg: String) = try {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    private fun appName() = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(target, 0)).toString()
     } catch (e: Exception) { "This app" }
+
+    private fun icon() = try {
+        ImageView(this).apply {
+            setImageDrawable(packageManager.getApplicationIcon(target))
+            background = KeyDrawable(context, getColor(R.color.obsidian), 36f)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
+        }
+    } catch (e: Exception) { null }
 
     companion object {
         private const val TARGET = "target"

@@ -31,11 +31,10 @@ class ProgressWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.widget_status, when {
                 !store.ready -> "Tap to set up"
                 done -> "Unlocked for today"
-                else -> "Locked: ${rules.leftToday(s, now)} to solve"
+                else -> "${rules.leftToday(s, now)} to solve today"
             })
-            v.setTextColor(R.id.widget_status, ctx.getColor(if (done || !store.ready) R.color.accent else R.color.locked))
             v.setTextViewText(R.id.widget_problem, rules.nextProblem(s)?.let { (if (done) "Next: " else "") + it.title } ?: "Repeat any problem")
-            v.setProgressBar(R.id.widget_bar, total, solved, false)
+            v.setImageViewBitmap(R.id.widget_keys, KeyGrid.bitmap(KeyGrid.keys(store, s), 25, 900))
             v.setTextViewText(R.id.widget_count, "$solved of $total solved, ${total - solved} left")
             v.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(
                 ctx, 2, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))

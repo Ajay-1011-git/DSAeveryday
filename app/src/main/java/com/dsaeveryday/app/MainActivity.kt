@@ -2,7 +2,7 @@ package com.dsaeveryday.app
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.app.TimePickerDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -12,25 +12,36 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.InputType
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.widget.EditText
-import android.widget.FrameLayout
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.Toast
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private lateinit var store: Store
+    private lateinit var page: LinearLayout
+    private val art = HeroArt()
+    private var insetTop = 0
+    private var insetBottom = 0
     private var checking = false
     private var message: String? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         store = Store.get(this)
+        if (store.ready && !store.locked()) art.mix = 1f
+        page = column()
+        page.onInsets { _, t, _, bottom ->
+            if (t != insetTop || bottom != insetBottom) { insetTop = t; insetBottom = bottom; post(::render) }
+        }
+        setContentView(scrolling(page))
     }
 
     override fun onResume() {
@@ -40,105 +51,149 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        val scroll = (window.decorView.findViewWithTag<ScrollView>("scroll"))?.scrollY ?: 0
         val s = store.state()
         val rules = store.rules
         val now = Store.now()
-        val page = column(20)
-
-        // Setup comes first until it is finished.
-        val blockerOn = BlockerService.isOn(this)
-        val notify = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-
-        when {
-            !store.ready -> page.addView(card(
-                text("Set up the lock", 24f, bold = true),
-                text("Enter your LeetCode username, so the app can see what you solve on your laptop. It never needs your password.", 15f, R.color.muted).top(this, 6),
-                button("Add LeetCode username") { askUsername() }.top(this, 16),
-            ))
-            !blockerOn -> page.addView(card(
-                text("Turn on the app lock", 24f, bold = true),
-                text("Your apps aren't blocked yet. Find “DSA Everyday app lock” in Accessibility settings and switch it on.\n\nAndroid will warn that it can watch your screen. This app only sees which app is open, not what's in it.", 15f, R.color.muted).top(this, 6),
-                button("Open Accessibility settings") { startActivity(BlockerService.settingsIntent()) }.top(this, 16),
-                button("The switch is greyed out", primary = false) { explainRestricted() }.top(this, 10),
-            ))
-            else -> {
-                val done = rules.doneToday(s, now)
-                val left = rules.leftToday(s, now)
-                val card = card(
-                    text(if (done) "Unlocked for today" else "Locked", 30f, if (done) R.color.accent else R.color.locked, bold = true),
-                    text(when {
-                        done -> "Your apps stay open until ${hour(store.dayStartHour)}."
-                        rules.passActive(s, now) -> "An emergency pass is running. $left still to solve today."
-                        left == 1 -> "Solve 1 problem and your apps open."
-                        else -> "Solve $left problems and your apps open."
-                    }, 16f, R.color.muted).top(this, 4),
-                )
-                if (!done) {
-                    message?.let { card.addView(text(it, 15f).top(this, 12)) }
-                    card.addView(button(if (checking) "Checking LeetCode…" else "Check LeetCode now") { check() }
-                        .apply { isEnabled = !checking }.top(this, 16))
-                }
-                page.addView(card)
-            }
-        }
+        page.removeAllViews()
+        page.addView(hero(s, rules, now))
+        val body = column().apply { setPadding(dp(16), dp(8), dp(16), insetBottom + dp(24)) }
+        page.addView(body)
 
         rules.nextProblem(s)?.let { p ->
-            page.addView(card(
-                text(if (rules.doneToday(s, now)) "Next problem" else "Today's problem", 14f, R.color.muted),
-                text(p.title, 21f, bold = true).top(this, 2),
-                text("${p.difficulty}, ${p.category}", 14f, R.color.muted).top(this, 2),
-                button("Open on LeetCode", primary = false) { openProblem(p.slug) }.top(this, 14),
-            ).top(this, 14))
+            body.addView(card(
+                text(if (rules.doneToday(s, now)) "Next problem" else "Today's problem", 14f, R.color.ash),
+                text(p.title, 24f, face = Face.MEDIUM).top(4),
+                badges(p).top(12),
+                button("Open on LeetCode", primary = false) { openProblem(p.slug) }.top(20),
+            ))
         }
+        body.addView(progress(s, rules, now).top(12))
+        if (store.ready) {
+            body.addView(week(s, rules, now).top(12))
+            body.addView(settings().top(12))
+        }
+    }
 
+    private fun hero(s: State, rules: Rules, now: Long): View {
+        val streak = rules.streak(s, now)
+        val box = column().apply {
+            background = art
+            setPadding(dp(16), insetTop + dp(12), dp(16), dp(24))
+            addView(navBar(if (streak > 0) "$streak-day streak" else null))
+        }
+        fun headline(big: String, small: String, size: Float = 40f) {
+            box.addView(text(big, size).top(if (size > 50f) 150 else 120))
+            box.addView(text(small, 16f, R.color.ash).top(8))
+        }
+        val done = rules.doneToday(s, now)
+        val left = rules.leftToday(s, now)
+        when {
+            !store.ready -> {
+                headline("Set up\nthe lock", "Enter your LeetCode username, so the app can see what you solve on your laptop. It never needs your password.")
+                box.addView(button("Add LeetCode username") { askUsername() }.top(24))
+            }
+            !BlockerService.isOn(this) -> {
+                headline("Turn on\nthe app lock", "Your apps aren't blocked yet. Find “DSA Everyday app lock” in Accessibility settings and switch it on.\n\nAndroid will warn that it can watch your screen. This app only sees which app is open, not what's in it.")
+                box.addView(button("Open Accessibility settings") { startActivity(BlockerService.settingsIntent()) }.top(24))
+                box.addView(button("The switch is greyed out", primary = false) { explainRestricted() }.top(8))
+            }
+            store.blocked.isEmpty() -> {
+                headline("Nothing\nis locked", "Choose the social media apps to keep locked until you've solved today's problem.")
+                box.addView(button("Choose apps") { startActivity(Intent(this, AppsActivity::class.java)) }.top(24))
+            }
+            done -> headline("Unlocked", "Your apps stay open until ${clock(store.dayStartHour * 60)}.", 56f)
+            else -> {
+                if (rules.passActive(s, now)) {
+                    val end = Instant.ofEpochSecond(s.passUntil).atZone(ZoneId.systemDefault())
+                    headline("On a pass", "Your apps lock again at ${clock(end.hour * 60 + end.minute)}. $left still to solve today.", 56f)
+                } else headline("Locked", if (left == 1) "Solve 1 problem and your apps open." else "Solve $left problems and your apps open.", 56f)
+                message?.let { box.addView(text(it, 15f).top(16)) }
+                box.addView(button(if (checking) "Checking LeetCode…" else "Check LeetCode now") { check() }.apply { isEnabled = !checking }.top(24))
+            }
+        }
+        if (store.ready && store.blocked.isNotEmpty()) {
+            val apps = store.blocked.size
+            val passes = rules.passesLeft(s, now)
+            box.addView(meta("$apps social app${if (apps == 1) "" else "s"}", "$passes pass${if (passes == 1) "" else "es"} left").top(16))
+        }
+        art.animateTo(if (store.ready && done) 1f else 0f)
+        return box
+    }
+
+    private fun progress(s: State, rules: Rules, now: Long): View {
         val total = store.problems.size
         val solved = store.problems.count { it.slug in s.solved }
-        val progress = card(
-            text("$solved of $total solved", 21f, bold = true),
-            ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                progressDrawable = getDrawable(R.drawable.progress)
-                max = total
-                progress = solved
-                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(10)).apply { topMargin = dp(12); bottomMargin = dp(12) }
-            },
-            text("${total - solved} still pending." + (rules.finishDay(s, now)?.let { " At ${store.goal} a day you finish on ${it.pretty()}." } ?: "")),
+        val card = card(
+            line(
+                text("$solved", 40f),
+                text("of $total solved", 16f, R.color.ash).apply { setPadding(dp(10), dp(12), 0, 0) },
+            ),
+            KeyGrid(this, KeyGrid.keys(store, s), 15).apply { contentDescription = "$solved of $total problems solved" }.top(16),
+            text(when {
+                solved == total -> "Every key is lit. Repeat problems to stay sharp."
+                rules.nextProblem(s) == null -> "The ${total - solved} left need LeetCode Premium. Until then, repeats keep your apps unlocking."
+                else -> "One key per problem. The coral one is next."
+            }, 14f, R.color.ash).top(14),
+            meta(*listOfNotNull("${total - solved} pending", rules.finishDay(s, now)?.let { "finish ${it.pretty()}" }).toTypedArray()).top(8),
+            button("See all problems", primary = false) { startActivity(Intent(this, ProblemsActivity::class.java)) }.top(20),
         )
-        rules.streak(s, now).let { n ->
-            if (n > 0) progress.addView(text("$n ${if (n == 1) "day" else "days"} solved without missing two in a row.", 15f, R.color.muted).top(this, 6))
-        }
-        progress.addView(button("See all problems", primary = false) { startActivity(Intent(this, ProblemsActivity::class.java)) }.top(this, 14))
         val widgets = AppWidgetManager.getInstance(this)
         val widget = ComponentName(this, ProgressWidget::class.java)
         if (store.ready && widgets.isRequestPinAppWidgetSupported && widgets.getAppWidgetIds(widget).isEmpty())
-            progress.addView(button("Add home screen widget", primary = false) { widgets.requestPinAppWidget(widget, null, null) }.top(this, 10))
-        page.addView(progress.top(this, 14))
+            card.addView(button("Add home screen widget", primary = false) { widgets.requestPinAppWidget(widget, null, null) }.top(8))
+        return card
+    }
 
-        if (store.ready) page.addView(card(
-            row("Blocked apps", store.blocked.size.let { if (it == 0) "None chosen yet" else if (it == 1) "1 app" else "$it apps" }) {
-                startActivity(Intent(this, AppsActivity::class.java))
-            },
+    /** The last seven days as keys: lit when that day was solved. */
+    private fun week(s: State, rules: Rules, now: Long): View {
+        val today = rules.day(now)
+        val keys = line()
+        for (back in 6 downTo 0) {
+            val d = today.minusDays(back.toLong())
+            val done = d in s.doneDays
+            val color = if (done) R.color.iron else if (back == 0) R.color.white else R.color.ash
+            keys.addView(text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), 15f, color, Face.MEDIUM).apply {
+                gravity = Gravity.CENTER
+                background = if (done) KeyDrawable(context, getColor(R.color.mist), 8f, ring = 0)
+                else KeyDrawable(context, getColor(R.color.obsidian), 8f, ring = if (back == 0) 0x99FFFFFF.toInt() else 0x26FFFFFF)
+                contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + if (done) ", solved" else ", not solved"
+                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (back > 0) marginEnd = dp(6) }
+            })
+        }
+        return card(
+            text("Last 7 days", 18f, face = Face.MEDIUM),
+            keys.top(14),
+            text("Missing one day is fine. Just never miss two in a row.", 14f, R.color.ash).top(14),
+        )
+    }
+
+    private fun settings(): View {
+        val notify = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val apps = store.blocked.size
+        val premium = keyCheck("I have LeetCode Premium", store.hasPremium)
+        premium.setOnClickListener { store.hasPremium = premium.isChecked; changed() }
+        val rows = listOf(
+            row("Blocked apps", if (apps == 0) "none yet" else "$apps") { startActivity(Intent(this, AppsActivity::class.java)) },
             row("Problems per day", "${store.goal}") { pickGoal() },
-            row("Apps lock again at", hour(store.dayStartHour)) { pickDayStart() },
-            row("Daily reminder", if (notify) clock(store.reminder) else "Off. Tap to allow notifications") {
-                if (notify) pickReminder() else askNotifications()
-            },
+            row("Apps lock again at", clock(store.dayStartHour * 60)) { pickDayStart() },
+            row("Daily reminder", if (notify) clock(store.reminder) else "off") { if (notify) pickReminder() else askNotifications() },
             row("LeetCode username", store.username) { if (store.mayRelax()) askUsername() else cantRelax() },
-            Switch(this).apply {
-                text = "I have LeetCode Premium"
-                textSize = 16f
-                setTextColor(getColor(R.color.ink))
-                minHeight = dp(56)
-                isChecked = store.hasPremium
-                setOnCheckedChangeListener { _, on -> store.hasPremium = on; ProgressWidget.refresh(this@MainActivity); render() }
-            },
-        ).top(this, 14))
-
-        setInsetContent(ScrollView(this).apply {
-            tag = "scroll"
-            addView(page)
-            post { scrollTo(0, scroll) }
-        })
+            line(
+                text("I have LeetCode Premium").apply {
+                    setPadding(0, dp(12), 0, dp(12))
+                    layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                premium.apply { translationX = dp(12).toFloat() },
+            ).apply { minimumHeight = dp(56); setOnClickListener { premium.performClick() } },
+        )
+        return card().apply {
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            rows.forEachIndexed { i, r ->
+                if (i > 0) addView(divider())
+                addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            }
+        }
     }
 
     private fun check() {
@@ -152,33 +207,38 @@ class MainActivity : Activity() {
     }
 
     private fun askUsername() {
-        val input = EditText(this).apply {
-            hint = "e.g. the name in leetcode.com/u/name"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setText(store.username)
-        }
-        val box = FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input) }
-        val dialog = AlertDialog.Builder(this).setTitle("LeetCode username").setView(box)
-            .setPositiveButton("Save", null).setNegativeButton("Cancel", null).create()
-        dialog.show()
-        val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        // Set here rather than in the builder so the dialog stays open when the name is wrong.
-        save.setOnClickListener {
-            val name = input.text.toString().trim().trimEnd('/').substringAfterLast('/')
-            if (name.isEmpty()) { input.error = "Enter your username"; return@setOnClickListener }
-            save.isEnabled = false
-            thread {
-                val r = LeetCode.fetch(name)
-                runOnUiThread {
-                    if (isDestroyed) return@runOnUiThread
-                    save.isEnabled = true
-                    when (r) {
-                        Fetched.NoSuchUser -> input.error = "LeetCode has no user with this name"
-                        Fetched.Failed -> input.error = "Couldn't reach LeetCode. Try again."
-                        is Fetched.Ok -> { dialog.dismiss(); saveUsername(name) }
+        panel("LeetCode username", "It's the last part of your profile link: leetcode.com/u/name") { dialog ->
+            val input = input("Username").apply { setText(store.username) }
+            val error = text("", 14f, R.color.white).apply {
+                visibility = View.GONE
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+            fun fail(why: String) { error.text = why; error.visibility = View.VISIBLE }
+            lateinit var save: android.widget.Button
+            save = button("Save") {
+                val name = input.text.toString().trim().trimEnd('/').substringAfterLast('/')
+                if (name.isEmpty()) return@button fail("Enter your username.")
+                save.isEnabled = false
+                save.text = "Checking…"
+                thread {
+                    val r = LeetCode.fetch(name)
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        save.isEnabled = true
+                        save.text = "Save"
+                        when (r) {
+                            Fetched.NoSuchUser -> fail("LeetCode has no user called $name.")
+                            Fetched.Failed -> fail("Couldn't reach LeetCode. Check your internet and try again.")
+                            is Fetched.Ok -> { dialog.dismiss(); saveUsername(name) }
+                        }
                     }
                 }
             }
+            addView(input.top(18))
+            addView(error.top(10))
+            addView(save.top(14))
+            addView(button("Cancel", primary = false) { dialog.dismiss() }.top(8))
+            input.requestFocus()
         }
     }
 
@@ -187,7 +247,7 @@ class MainActivity : Activity() {
         store.username = name
         store.update { it.copy(lastProcessed = 0) }
         if (firstTime) {
-            store.blocked = AppsActivity.SOCIAL.filter { packageManager.getLaunchIntentForPackage(it) != null }.toSet()
+            store.blocked = SocialApps.DEFAULT.filter { packageManager.getLaunchIntentForPackage(it) != null }.toSet()
             askNotifications()
         }
         check()
@@ -201,36 +261,30 @@ class MainActivity : Activity() {
         store.askedNotifications = true
     }
 
-    private fun explainRestricted() {
-        AlertDialog.Builder(this)
-            .setTitle("Allow restricted settings")
-            .setMessage("Android limits apps that didn't come from the Play Store.\n\n1. Try to switch it on once in Accessibility settings.\n2. Come back and tap App info below.\n3. Tap ⋮ at the top right, then Allow restricted settings.\n4. Switch it on in Accessibility settings.")
-            .setPositiveButton("App info") { _, _ ->
+    private fun explainRestricted(): Dialog =
+        panel("Allow restricted settings", "Android limits apps that didn't come from the Play Store.\n\n1. Try to switch it on once in Accessibility settings.\n2. Come back and tap Open App info below.\n3. Tap ⋮ at the top right, then Allow restricted settings.\n4. Switch it on in Accessibility settings.") { dialog ->
+            addView(button("Open App info") {
+                dialog.dismiss()
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            }
-            .setNegativeButton("Close", null)
-            .show()
-    }
+            }.top(20))
+            addView(button("Close", primary = false) { dialog.dismiss() }.top(8))
+        }
 
     private fun pickGoal() {
-        AlertDialog.Builder(this).setTitle("Problems per day")
-            .setSingleChoiceItems(arrayOf("1", "2", "3"), store.goal - 1) { d, i ->
-                d.dismiss()
-                if (i + 1 < store.goal && !store.mayRelax()) cantRelax()
-                else { store.goal = i + 1; changed() }
-            }.show()
+        choose("Problems per day", "Start with 1. Go up once it feels easy.", listOf("1", "2", "3"), store.goal - 1) { i ->
+            if (i + 1 < store.goal && !store.mayRelax()) cantRelax()
+            else { store.goal = i + 1; changed() }
+        }
     }
 
     private fun pickDayStart() {
         // Moving the hour can end today's lock early, so it always needs today done.
         if (!store.mayRelax()) return cantRelax()
-        val hours = (4..10).toList()
-        AlertDialog.Builder(this).setTitle("Apps lock again at")
-            .setSingleChoiceItems(hours.map { hour(it) }.toTypedArray(), hours.indexOf(store.dayStartHour)) { d, i ->
-                d.dismiss()
-                store.dayStartHour = hours[i]
-                changed()
-            }.show()
+        val hours = (4..9).toList()
+        choose("Apps lock again at", null, hours.map { clock(it * 60) }, hours.indexOf(store.dayStartHour)) { i ->
+            store.dayStartHour = hours[i]
+            changed()
+        }
     }
 
     private fun pickReminder() {
@@ -245,7 +299,4 @@ class MainActivity : Activity() {
     private fun changed() { ProgressWidget.refresh(this); render() }
 
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) = render()
-
-    private fun hour(h: Int) = clock(h * 60)
-    private fun clock(m: Int) = "%d:%02d %s".format((m / 60 + 11) % 12 + 1, m % 60, if (m < 720) "am" else "pm")
 }
