@@ -5,11 +5,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * The widget, drawn as a printed card in the opposite colours of the chosen wallpaper, so the two belong together
@@ -37,17 +40,19 @@ class WidgetCard(ctx: Context, private val w: Int, private val h: Int) {
 
         // Beside the words on a wide card, below them on a tall one.
         val wide = w > h * 1.45f
-        val art = if (wide) RectF(w - minOf(h.toFloat(), w * 0.48f), 0f, w.toFloat(), h.toFloat()) else RectF(0f, h * 0.48f, w.toFloat(), h.toFloat())
+        val pad = minOf(18 * unit, h * 0.13f)
+        val frame = frame(look.style, total, wide, pad)
+        val art = frame.area
         c.save()
         c.translate(art.left, art.top)
+        // The art paints its own background, which must not cover the words.
         c.clipRect(0f, 0f, art.width(), art.height())
-        Artwork(art.width().toInt(), art.height().toInt(), total, compact = true)
+        Artwork(art.width().roundToInt(), art.height().roundToInt(), total, compact = true, frame.across, frame.headroom)
             .draw(c, look, 0f, Artwork.Skin(paper, ink, ink, ring = look.style == Style.SEEDS))
         c.restore()
 
-        val pad = 16 * unit
-        val room = (if (wide) art.left else w.toFloat()) - pad * if (wide) 1.6f else 2f
-        val space = (if (wide) h.toFloat() else art.top) - pad * if (wide) 2f else 1.4f
+        val room = (if (wide) art.left else w.toFloat()) - pad * 2
+        val space = (if (wide) h - pad else art.top + frame.headroom * 0.4f - pad * 0.7f) - pad
         val small = lines(words.label, 14 * letter, Face.MEDIUM, ink, room, 1)
         val problem = lines(words.problem, 15 * letter, Face.MEDIUM, ink, room, 2)
         val count = lines(words.count, 12 * letter, Face.REGULAR, ink, room, 1)
@@ -63,18 +68,52 @@ class WidgetCard(ctx: Context, private val w: Int, private val h: Int) {
         val wideness = big.measureText(words.big)
         val most = if (beside) room * 0.5f else room
         if (wideness > most) big.textSize *= most / wideness
+        // Placed by its ink, not its box, so its edges sit exactly on the margins.
+        val edges = Rect().also { big.getTextBounds(words.big, 0, words.big.length, it) }
         val cap = big.textSize * 0.727f
-        c.drawText(words.big, pad - big.textSize * 0.04f, pad + cap, big)
+        c.drawText(words.big, pad - edges.left, pad + cap, big)
         if (beside) {
             val x = pad + big.measureText(words.big) + 8 * unit
             lines(words.label, 14 * letter, Face.MEDIUM, ink, room - x + pad, 1).let { it.at(c, x, pad + cap - it.getLineBaseline(0)) }
         } else small.at(c, pad, pad + cap + 6 * unit)
         if (showProblem) {
-            val end = pad + space
+            // The last line stands on the margin; its tails hang below it.
+            val end = pad + space + count.height - count.getLineBaseline(count.lineCount - 1)
             count.at(c, pad, end - count.height)
             problem.at(c, pad, end - count.height - problem.height - 2 * unit)
         }
         return b
+    }
+
+    private class Frame(val area: RectF, val across: Int = 0, val headroom: Float = 0f)
+
+    /** Where the art goes, so that it lines up with the card's edges or with the words beside it. */
+    private fun frame(style: Style, total: Int, wide: Boolean, pad: Float): Frame = when (style) {
+        // Whole tiles from edge to edge, with as few gaps in the last row as possible.
+        Style.TILES -> {
+            val fits = if (wide) (3..60).map { rows ->
+                val across = (total + rows - 1) / rows
+                Triple(across, rows, abs(across * h / rows.toFloat() / w - 0.45f))
+            } else (4..60).map { across ->
+                val rows = (total + across - 1) / across
+                Triple(across, rows, abs(rows * w / across.toFloat() / h - 0.48f))
+            }
+            val (across, rows, _) = fits.minBy { (across, rows, off) -> off * 6 + (across * rows - total) / across.toFloat() }
+            Frame(if (wide) RectF(w - across * h / rows.toFloat(), 0f, w.toFloat(), h.toFloat())
+            else RectF(0f, h - rows * w / across.toFloat(), w.toFloat(), h.toFloat()), across)
+        }
+        // The same distance to the edges all around.
+        Style.SEEDS -> {
+            val size = if (wide) minOf(h - pad * 2, w * 0.42f) else minOf(w - pad * 2, h * 0.46f)
+            // The spiral leaves a thirtieth of its square free on each side.
+            val square = size * 15 / 14
+            val gap = (if (wide) (h - size) / 2 else pad) - (square - size) / 2
+            Frame(if (wide) RectF(w - gap - square, (h - square) / 2, w - gap, (h + square) / 2)
+            else RectF((w - square) / 2, h - gap - square, (w + square) / 2, h - gap))
+        }
+        // Level with the top of the number and the foot of the last line.
+        Style.STRANDS -> Frame(if (wide) RectF(w - pad - minOf(h - pad * 2, w * 0.42f), 0f, w - pad, h - pad)
+        else RectF(pad, h * 0.54f - pad, w - pad, h - pad), headroom = pad)
     }
 
     private fun lines(s: String, size: Float, face: Face, color: Int, room: Float, max: Int): StaticLayout {

@@ -31,9 +31,10 @@ enum class Style(val title: String, val open: Int, val met: Int, val hot: Int, v
  * but only to someone who knows what the pieces are.
  *
  * Drawn on a canvas 1080 units wide and scaled, so it suits any screen. [compact] fills the whole area,
- * for the widget; otherwise room is left at the top for the phone's clock.
+ * for the widget; otherwise room is left at the top for the phone's clock. [across] fixes how many tiles fit in a row,
+ * and [headroom] is space above the strands for their highest hills.
  */
-class Artwork(private val w: Int, h: Int, private val total: Int, private val compact: Boolean = false) {
+class Artwork(private val w: Int, h: Int, private val total: Int, private val compact: Boolean = false, across: Int = 0, private val headroom: Float = 0f) {
     /** [due] is how many problems are still to solve today. */
     data class Look(val style: Style, val solved: Int, val due: Int, val done: Boolean)
 
@@ -81,7 +82,7 @@ class Artwork(private val w: Int, h: Int, private val total: Int, private val co
     }
 
     /** Ten across, or more on a short, wide screen so the quilt stays clear of the clock. */
-    private val columns = generateSequence(10) { it + 1 }.first { ceil(total / it.toFloat()) * W / it <= height * if (compact) 1f else 0.70f }
+    private val columns = if (across > 0) across else generateSequence(10) { it + 1 }.first { ceil(total / it.toFloat()) * W / it <= height * if (compact) 1f else 0.70f }
 
     private fun tiles(c: Canvas, look: Look, t: Float, skin: Skin) {
         val ground = skin.ground
@@ -200,8 +201,8 @@ class Artwork(private val w: Int, h: Int, private val total: Int, private val co
     private fun strands(c: Canvas, look: Look, t: Float, skin: Skin) {
         val ground = skin.ground
         val ink = skin.ink
-        val foot = height * if (compact) 0.985f else 0.895f
-        val stack = if (compact) height * 0.86f else 1335f * tall
+        val foot = height * if (compact) 0.995f else 0.895f
+        val stack = if (compact) (height - headroom / scale) * 0.985f else 1335f * tall
         horizon.fill(Float.MAX_VALUE)
         // Before Android 10 a hardware canvas can't draw a mesh.
         val mesh = if (Build.VERSION.SDK_INT >= 29 || !c.isHardwareAccelerated) ribbon else null

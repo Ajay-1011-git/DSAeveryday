@@ -44,6 +44,23 @@ class StillsReceiver : BroadcastReceiver() {
                     val b = WidgetCard(ctx, (wide * d).toInt(), (high * d).toInt()).draw(look, 143, words)
                     File(dir, "${style.name}_card_$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
+                if (i.getBooleanExtra("cards", false)) {
+                    val solved = i.getIntExtra("solved", 6)
+                    val size = if (pieces > 200) 250 else 150
+                    val at = Artwork.Look(style, solved, 3, false)
+                    val say = WidgetCard.Words("3", "to solve today", "Valid Sudoku", "${size - solved} of $size left")
+                    fun one(name: String, wide: Int, high: Int, words: WidgetCard.Words = say) {
+                        val d = ctx.resources.displayMetrics.density
+                        val b = WidgetCard(ctx, (wide * d).toInt(), (high * d).toInt()).draw(at, pieces, words)
+                        File(dir, "${style.name}_w_$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    }
+                    one("s23", 351, 198)
+                    one("low", 351, 92)
+                    one("square", 166, 198)
+                    one("tall", 351, 400)
+                    one("long", 351, 198, say.copy(problem = "Construct Binary Tree From Preorder and Inorder Traversal"))
+                    return@thread
+                }
                 val todo = WidgetCard.Words("3", "to solve today", "Maximum Depth of Binary Tree", "105 of 150 left")
                 card("wide", 360, 172, now, todo)
                 if (style == Style.TILES) {
