@@ -31,6 +31,9 @@ If the lock stops working after a while, the phone's battery saver is probably c
 - Skipping a problem suggests the next one, but today's goal stays the same. Skipped problems come back after the rest of the list. Any problem on your list counts, not only the suggested one.
 - Two emergency passes a week, 15 minutes each.
 - Rules can be made stricter any time, but easier only once today is done.
+- **Time off** pauses the goal, the reminders and the streak:
+  - **Unwell, or caring for someone:** starts at once, even while your apps are locked. It costs nothing, can be extended as often as needed, and covers up to three days you've just missed. The first day back asks for one problem.
+  - **Going on a trip:** pick the dates, from tomorrow and up to two weeks. Each day away costs one extra problem. Solve them before you leave, or make them up after, never more than four problems a day.
 - You can switch between the two lists at any time. Solved problems count on both.
 - Seven problems on each list need LeetCode Premium. They're never suggested unless you turn on "I have LeetCode Premium".
 
