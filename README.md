@@ -49,11 +49,14 @@ If the lock stops working after a while, the phone's battery saver is probably c
 
 ## Lock and home screen
 
-**Lock and home screen** in the app sets a wallpaper that changes as you solve. Choose from three styles:
+**Lock and home screen** in the app sets a wallpaper that changes as you solve. Choose from six styles:
 
 - **Tiles:** a geometric quilt, laid from the bottom up.
 - **Seeds:** dots filling a sunflower spiral.
 - **Strands:** flat lines that rise into hills.
+- **Agate:** a cut stone that grows a ring for every problem.
+- **Bloom:** a paper dahlia that opens from its heart. Today's petals drift loose above your icons.
+- **Town:** a little town, one building at a time. Unlocking lifts you above it, over today's buildings.
 
 Every piece is one problem, and the brightest colour is what's left today. The app, its lock screen and the home screen widget follow the style you choose. The background turns green once today's goal is met. The picture changes shape as you unlock the phone.
 

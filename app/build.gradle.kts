@@ -11,8 +11,8 @@ android {
         applicationId = "com.dsaeveryday.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.9.4"
+        versionCode = 16
+        versionName = "2.0"
         buildConfigField("String", "LEETCODE_URL", "\"https://leetcode.com/graphql\"")
     }
 
