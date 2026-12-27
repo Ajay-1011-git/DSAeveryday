@@ -145,8 +145,8 @@ class ArtView(ctx: Context, w: Int, h: Int, pieces: Int, crop: Float = 0f) : Vie
 
     override fun onDraw(c: Canvas) {
         val now = look ?: return
-        // Tiles start at the very bottom; the others sit nearer the middle.
-        c.translate(0f, -room * if (now.style == Style.TILES) 1f else 0.7f)
+        // Tiles and the town reach the very bottom; the others sit nearer the middle.
+        c.translate(0f, -room * if (now.style == Style.TILES || now.style == Style.TOWN) 1f else 0.7f)
         art.draw(c, now, t)
     }
 

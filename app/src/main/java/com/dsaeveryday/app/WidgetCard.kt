@@ -34,8 +34,15 @@ class WidgetCard(ctx: Context, private val w: Int, private val h: Int) {
             Style.TILES -> 0xFFECE4D2.toInt()
             Style.SEEDS -> 0xFFF7C6D4.toInt()
             Style.STRANDS -> 0xFFEFE9DC.toInt()
+            Style.AGATE -> 0xFFDCE8E3.toInt()
+            Style.BLOOM -> 0xFFE9DDF2.toInt()
+            Style.TOWN -> 0xFFFCE1CC.toInt()
         }
-        val ink = if (look.done) look.style.met else if (look.style == Style.SEEDS) look.style.open else 0xFF1A1918.toInt()
+        val ink = if (look.done) look.style.met else when (look.style) {
+            Style.TILES, Style.STRANDS -> 0xFF1A1918.toInt()
+            Style.TOWN -> 0xFF5E1A12.toInt()
+            else -> look.style.open
+        }
         c.drawColor(paper)
 
         // Beside the words on a wide card, below them on a tall one.
@@ -110,6 +117,27 @@ class WidgetCard(ctx: Context, private val w: Int, private val h: Int) {
             val gap = (if (wide) (h - size) / 2 else pad) - (square - size) / 2
             Frame(if (wide) RectF(w - gap - square, (h - square) / 2, w - gap, (h + square) / 2)
             else RectF((w - square) / 2, h - gap - square, (w + square) / 2, h - gap))
+        }
+        // Larger than the card, so its rim runs off the edges like a stone cut in half.
+        // Placed on whole pixels, which its fine rings need to stay smooth.
+        Style.AGATE -> {
+            val size = (if (wide) h * 1.16f else minOf(w * 1.12f, h * 0.72f)).roundToInt()
+            val left = (if (wide) maxOf(w * 0.52f, w - size * 0.94f) else (w - size) / 2f).roundToInt()
+            val top = (if (wide) (h - size) / 2f else h * 0.47f).roundToInt()
+            Frame(RectF(left.toFloat(), top.toFloat(), (left + size).toFloat(), (top + size).toFloat()))
+        }
+        Style.BLOOM -> {
+            val size = if (wide) minOf(h - pad * 1.5f, w * 0.44f) else minOf(w - pad * 1.5f, h * 0.48f)
+            val gap = if (wide) minOf((h - size) / 2, pad) else pad * 0.75f
+            Frame(if (wide) RectF(w - gap - size, (h - size) / 2, w - gap, (h + size) / 2)
+            else RectF((w - size) / 2, h - gap - size, (w + size) / 2, h - gap))
+        }
+        // The model needs two thirds of its width in height.
+        Style.TOWN -> {
+            val across = if (wide) minOf(h * 0.92f, w * 0.47f) else minOf(w - pad, h * 0.48f / 0.68f)
+            val tall = across * 0.68f
+            Frame(if (wide) RectF(w - pad * 0.7f - across, (h - tall) / 2, w - pad * 0.7f, (h + tall) / 2)
+            else RectF((w - across) / 2, h - pad * 0.8f - tall, (w + across) / 2, h - pad * 0.8f))
         }
         // Level with the top of the number and the foot of the last line.
         Style.STRANDS -> Frame(if (wide) RectF(w - pad - minOf(h - pad * 2, w * 0.42f), 0f, w - pad, h - pad)

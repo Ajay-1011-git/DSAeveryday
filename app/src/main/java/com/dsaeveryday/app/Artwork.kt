@@ -23,6 +23,9 @@ enum class Style(val title: String, val open: Int, val met: Int, val hot: Int, v
     TILES("Tiles", 0xFF22211F.toInt(), 0xFF16382C.toInt(), 0xFFFF4A26.toInt(), "Each tile is a problem, laid from the bottom up. Red tiles are what's left today."),
     SEEDS("Seeds", 0xFF2036B8.toInt(), 0xFF0B5A43.toInt(), 0xFFFFE03D.toInt(), "Each dot is a problem, filling from the centre. Yellow dots are what's left today."),
     STRANDS("Strands", 0xFF141413.toInt(), 0xFF123B2C.toInt(), 0xFFFF5A1F.toInt(), "Each line is a problem. Solved lines rise into hills, and orange ones are what's left today."),
+    AGATE("Agate", 0xFF0F2A38.toInt(), 0xFF14402F.toInt(), 0xFFFFCE2B.toInt(), "Each ring is a problem, and the stone grows outwards. Yellow rings are what's left today."),
+    BLOOM("Bloom", 0xFF27102F.toInt(), 0xFF123D2D.toInt(), 0xFFFFD23F.toInt(), "Each petal is a problem, opening from the heart. Yellow petals are what's left today."),
+    TOWN("Town", 0xFF9E3527.toInt(), 0xFF17483A.toInt(), 0xFFFFE04A.toInt(), "Each building is a problem, and the town spreads from its centre. Yellow buildings are what's left today."),
 }
 
 /**
@@ -31,9 +34,9 @@ enum class Style(val title: String, val open: Int, val met: Int, val hot: Int, v
  *
  * Drawn on a canvas 1080 units wide and scaled, so it suits any screen. [compact] fills the whole area,
  * for the widget; otherwise room is left at the top for the phone's clock. [across] fixes how many tiles fit in a row,
- * and [headroom] is space above the strands for their highest hills.
+ * and [headroom] is space above the strands for their highest hills. [double] is set on a copy drawn at twice the size.
  */
-class Artwork(private val w: Int, h: Int, private val total: Int, private val compact: Boolean = false, across: Int = 0, private val headroom: Float = 0f) {
+class Artwork(private val w: Int, private val h: Int, private val total: Int, private val compact: Boolean = false, across: Int = 0, private val headroom: Float = 0f, private val double: Boolean = false) {
     /** [due] is how many problems are still to solve today. */
     data class Look(val style: Style, val solved: Int, val due: Int, val done: Boolean)
 
@@ -52,14 +55,32 @@ class Artwork(private val w: Int, h: Int, private val total: Int, private val co
     /** [t] is 0 for the lock screen and 1 for the home screen. */
     fun draw(c: Canvas, look: Look, t: Float, skin: Skin = skin(look)) {
         c.drawColor(skin.ground)
+        // In a small picture the rings are thinner than a pixel, so it is drawn at twice the size and then reduced.
+        if (look.style == Style.AGATE && compact && !double && minOf(w, h) < total * 4) return fine.draw(c, look, t, skin)
         c.save()
         c.scale(scale, scale)
         when (look.style) {
             Style.TILES -> tiles(c, look, t, skin)
             Style.SEEDS -> seeds(c, look, t, skin)
             Style.STRANDS -> strands(c, look, t, skin)
+            else -> scene(look.style).draw(c, look, t, skin)
         }
         c.restore()
+    }
+
+    private val fine by lazy { Fine() }
+
+    private inner class Fine {
+        private val wide = minOf(w, h * 5 / 4)
+        private val art = Artwork(wide * 2, h * 2, total, compact = true, double = true)
+        private val picture = Bitmap.createBitmap(wide * 2, h * 2, Bitmap.Config.ARGB_8888)
+        private val place = RectF((w - wide) / 2f, 0f, (w + wide) / 2f, h.toFloat())
+
+        fun draw(c: Canvas, look: Look, t: Float, skin: Skin) {
+            art.draw(Canvas(picture), look, t, skin)
+            paint.color = Color.BLACK
+            c.drawBitmap(picture, null, place, paint)
+        }
     }
 
     fun still(look: Look, t: Float): Bitmap = Bitmap.createBitmap(w, (height * scale).toInt(), Bitmap.Config.ARGB_8888).also { draw(Canvas(it), look, t) }
@@ -183,6 +204,15 @@ class Artwork(private val w: Int, h: Int, private val total: Int, private val co
         }
     }
 
+    private val scenes = HashMap<Style, Scene>()
+    private fun scene(style: Style) = scenes.getOrPut(style) {
+        when (style) {
+            Style.AGATE -> Agate(height, total, compact, 1 / scale)
+            Style.BLOOM -> Bloom(height, total, compact, 1 / scale)
+            else -> Town(height, total, compact, 1 / scale)
+        }
+    }
+
     // --- Strands ---
 
     private val waves = random(8).let { r -> List(5) { floatArrayOf(r() * 6.28f, r() * 6.28f, r() * 0.5f + 0.75f) } }
@@ -254,7 +284,7 @@ class Artwork(private val w: Int, h: Int, private val total: Int, private val co
     }
 
     companion object {
-        private const val W = 1080f
+        const val W = 1080f
         private const val STEP = 13.5f
         private const val SHAPES = 5
         /** Clear pixels around each tile shape, so its edge stays smooth while it turns. */
@@ -273,14 +303,14 @@ class Artwork(private val w: Int, h: Int, private val total: Int, private val co
             val i = at.toInt()
             return table[i] + (table[i + 1] - table[i]) * (at - i)
         }
-        private val GOLDEN = PI * (3 - sqrt(5.0))
+        val GOLDEN = PI * (3 - sqrt(5.0))
         private val PALETTE = listOf(0xFF2F4FD0, 0xFFE8B023, 0xFFF0A9BB, 0xFF1F7A58, 0xFFECE4D2).map { it.toInt() }
         /** Where today's dots rest on the home screen, as parts of its width and height. */
         private val FREE = listOf(0.24f to 0.41f, 0.47f to 0.27f, 0.76f to 0.36f, 0.62f to 0.47f)
 
-        private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
+        fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
-        private fun ease(x: Float) = look(EASE, x)
+        fun ease(x: Float) = look(EASE, x)
 
         fun skin(look: Look, ground: Int = if (look.done) look.style.met else look.style.open) = Skin(
             ground,
@@ -295,7 +325,7 @@ class Artwork(private val w: Int, h: Int, private val total: Int, private val co
         )
 
         /** A fixed sequence, so the artwork is the same on every phone and every Android version. */
-        private fun random(seed: Int): () -> Float {
+        fun random(seed: Int): () -> Float {
             var s = seed
             return {
                 s += 0x6D2B79F5

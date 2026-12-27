@@ -33,7 +33,8 @@ class StillsReceiver : BroadcastReceiver() {
         val pending = goAsync()
         val dir = ctx.getExternalFilesDir(null)!!
         thread {
-            Style.entries.map { style -> thread {
+            val only = i.getStringExtra("only")?.split(",")
+            Style.entries.filter { only == null || it.name in only }.map { style -> thread {
                 fun save(name: String, w: Int, h: Int, look: Artwork.Look, t: Float) {
                     val b = Artwork(w, h, pieces).still(look, t)
                     File(dir, "${style.name}_$name.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 94, it) }
@@ -80,7 +81,11 @@ class StillsReceiver : BroadcastReceiver() {
                 save("lock", 1080, 2340, now, 0f)
                 save("half", 1080, 2340, now, 0.5f)
                 save("home", 1080, 2340, now, 1f)
-                save("full", 1080, 2340, Artwork.Look(style, 143, 0, true), 0f)
+                save("early", 1080, 2340, Artwork.Look(style, 6, 4, false), 0f)
+                save("homefull", 1080, 2340, Artwork.Look(style, pieces, 0, true), 1f)
+                for (n in listOf(20, 75, 110, 128, 135, 140)) save("home$n", 1080, 2340, Artwork.Look(style, n * pieces / 143, 3, false), 1f)
+                for (n in listOf(20, 75, 110, 128, 135, 140)) save("lock$n", 1080, 2340, Artwork.Look(style, n * pieces / 143, 3, false), 0f)
+                save("full", 1080, 2340, Artwork.Look(style, pieces, 0, true), 0f)
                 save("short", 720, 1280, Artwork.Look(style, 100, 4, false), 0f)
                 save("wide", 1800, 2200, Artwork.Look(style, 0, 4, false), 0f)
             } }.forEach { it.join() }
