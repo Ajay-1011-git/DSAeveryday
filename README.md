@@ -1,6 +1,6 @@
 # DSA Everyday
 
-An Android app that keeps your social apps locked until LeetCode shows you solved a NeetCode 150 problem today.
+An Android app that keeps your social apps, and any others you choose, locked until LeetCode shows you've solved today's problems. It works with the NeetCode 150 and the NeetCode 250.
 
 ## Put it on your phone
 
@@ -13,24 +13,38 @@ An Android app that keeps your social apps locked until LeetCode shows you solve
    ~/Library/Android/sdk/platform-tools/adb install -r DSA-Everyday.apk
    ```
 
-5. Open **DSA Everyday** on the phone and follow the steps: LeetCode username, then the Accessibility switch.
-6. Check **Blocked apps** and add the widget. Only social media can be locked. Calls, messages, WhatsApp, maps, payments and everything else always work.
+5. Open **DSA Everyday** on the phone. A short guide sets everything up and opens each phone setting for you. You can run it again from **Setup guide** at the bottom of the app.
+6. Add your own apps under **Blocked apps**. Social media is suggested, and **Add another app** locks anything else, such as games, shopping or streaming. Calls, messages, WhatsApp, maps, payments and other essentials can't be locked.
 7. Open **See all problems**. Your 20 most recent accepted LeetCode solutions are already matched; tick any older ones yourself.
 8. Turn USB debugging off again.
 
 Installing over USB is the reliable way. Android may block this kind of app if you send the file to the phone and open it there.
 
-If the lock stops working after a while, the phone's battery saver is probably closing it: set the app's battery use to **Unrestricted**.
+If the lock stops working after a while, the phone's battery saver is probably closing it: open **Setup guide** and turn on **Keep it running**.
 
 ## Rules
 
+- The daily goal is 3 problems. You can set it from 1 to 4. Anything extra still counts towards the list.
 - The day runs from 6 am to 6 am, so solving at 1 am still counts for the evening before.
-- Only an accepted LeetCode solution to a NeetCode 150 problem unlocks. Ticking a box doesn't.
+- Only an accepted LeetCode solution to a problem on your list unlocks. Ticking a box doesn't.
 - Repeating an old problem counts, up to twice a week.
-- Skipping a problem suggests the next one, but you still have to solve one. Skipped problems come back after the rest of the list. Any NeetCode 150 problem counts, not only the suggested one.
+- Skipping a problem suggests the next one, but today's goal stays the same. Skipped problems come back after the rest of the list. Any problem on your list counts, not only the suggested one.
 - Two emergency passes a week, 15 minutes each.
 - Rules can be made stricter any time, but easier only once today is done.
-- Seven of the 150 need LeetCode Premium. They're never suggested unless you turn on "I have LeetCode Premium".
+- You can switch between the two lists at any time. Solved problems count on both.
+- Seven problems on each list need LeetCode Premium. They're never suggested unless you turn on "I have LeetCode Premium".
+
+## Lock and home screen
+
+**Lock and home screen** in the app sets a wallpaper that changes as you solve. Choose from three styles:
+
+- **Tiles:** a geometric quilt, laid from the bottom up.
+- **Seeds:** dots filling a sunflower spiral.
+- **Strands:** flat lines that rise into hills.
+
+Every piece is one problem, and the brightest colour is what's left today. The app, its lock screen and the home screen widget follow the style you choose. The background turns green once today's goal is met. The picture changes shape as you unlock the phone.
+
+It updates when you turn the screen on and about every 30 minutes. If you pick another lock screen picture, the app leaves yours alone.
 
 ## Change the app
 
