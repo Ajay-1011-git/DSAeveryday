@@ -24,7 +24,11 @@ You need a computer with [Android's platform tools](https://developer.android.co
 7. Open **See all problems**. Your 20 most recent accepted LeetCode solutions are already matched; tick any older ones yourself.
 8. Turn USB debugging off again.
 
-Installing over USB is the reliable way. The app needs accessibility access to see which app is open, and in some countries, including India, Google Play Protect may block apps like that when the file comes from a browser, a chat or a file manager. If it does install that way, the setup guide shows the extra step Android asks for.
+Installing over USB is the reliable way. The app needs accessibility access to see which app is open, and in some countries, including India, Google Play Protect may block apps like that when the file comes from a browser, a chat or a file manager. If it does install that way, Android greys out the **DSA Everyday app lock** switch at first. The setup guide walks you through it, or do it yourself:
+
+1. Tap the greyed out switch once and close the message.
+2. Open **Settings > Apps > DSA Everyday**, tap **⋮** at the top right, then **Allow restricted settings**.
+3. Go back and turn the switch on.
 
 If the lock stops working after a while, the phone's battery saver is probably closing it: open **Setup guide** and turn on **Keep it running**.
 
