@@ -1,6 +1,14 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:pathData="M15,21 V15 a9,9 0 0 1 18,0 V21" android:strokeColor="@color/mist" android:strokeWidth="4" />
-    <path android:fillColor="@color/coral" android:pathData="M11,20 h26 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-26 a4,4 0 0 1 -4,-4 v-16 a4,4 0 0 1 4,-4 z" />
-    <path android:pathData="M20,26.5 l-5.5,5.5 l5.5,5.5 M28,26.5 l5.5,5.5 l-5.5,5.5" android:strokeColor="@color/ink" android:strokeWidth="3.5" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="52" android:viewportHeight="52">
+    <group android:translateX="-28" android:translateY="-26.5">
+        <path android:fillColor="@color/bone" android:pathData="M30,51 a24,24 0 0 1 48,0 v1 h-8 v-1 a16,16 0 0 0 -32,0 v1 h-8 z" />
+        <path android:fillColor="@color/sun" android:pathData="M42.5,51 a11.5,11.5 0 0 1 23,0 v1 h-23 z" />
+        <!-- Each side tile sits under its corner piece and the middle one, so no gaps show between them. -->
+        <path android:fillColor="@color/tile_pink" android:pathData="M30,51 h17 v27 h-17 z" />
+        <path android:fillColor="@color/tile_blue" android:pathData="M30,51 a16,16 0 0 1 16,16 h1 v-16 z" />
+        <path android:fillColor="@color/tile_yellow" android:pathData="M61,51 h17 v27 h-17 z" />
+        <path android:fillColor="@color/tile_green" android:pathData="M78,51 a16,16 0 0 0 -16,16 h-1 v-16 z" />
+        <path android:fillColor="@color/bone" android:pathData="M46,51 h16 v27 h-16 z" />
+        <path android:fillColor="@color/tile_ink" android:pathData="M54,56.5 a5,5 0 0 1 2.7,9.2 L59.2,72.5 h-10.4 L51.3,65.7 A5,5 0 0 1 54,56.5 z" />
+    </group>
 </vector>

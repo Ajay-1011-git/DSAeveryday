@@ -11,4 +11,11 @@
     <!-- Brand mark only: logo, hero artwork and the one key that is next. Never text or buttons. -->
     <color name="coral">#FF6363</color>
     <color name="ember">#452324</color>
+    <color name="tile_ink">#22211F</color>
+    <color name="bone">#ECE4D2</color>
+    <color name="sun">#FF4A26</color>
+    <color name="tile_pink">#F0A9BB</color>
+    <color name="tile_blue">#2F4FD0</color>
+    <color name="tile_yellow">#E8B023</color>
+    <color name="tile_green">#1F7A58</color>
 </resources>
