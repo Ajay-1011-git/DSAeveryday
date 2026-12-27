@@ -307,6 +307,15 @@ fun Activity.cantRelax() {
     }
 }
 
+/** Always possible. A lower number waits for the next day unless today is already done. */
+fun Activity.changeGoal(store: Store, to: Int) {
+    store.changeGoal(to)
+    if (store.goal == to) return
+    panel("$to a day from ${clock(store.dayStartHour * 60)}", "Saved. Today still needs ${store.goal}, and the new number starts when your apps next lock.") { d ->
+        addView(button("OK") { d.dismiss() }.top(20))
+    }
+}
+
 fun LocalDate.pretty(): String = format(DateTimeFormatter.ofPattern("d MMM yyyy"))
 
 fun clock(minutes: Int) = "%d:%02d %s".format((minutes / 60 + 11) % 12 + 1, minutes % 60, if (minutes < 720) "am" else "pm")

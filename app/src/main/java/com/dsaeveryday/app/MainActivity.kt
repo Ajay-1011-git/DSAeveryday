@@ -201,7 +201,7 @@ class MainActivity : Activity() {
             row("Lock and home screen", if (store.wallpaperOn || Wallpaper.live(this)) "on" else "off") { startActivity(Intent(this, WallpaperActivity::class.java)) },
             row("Blocked apps", if (apps == 0) "none yet" else "$apps") { startActivity(Intent(this, AppsActivity::class.java)) },
             row("Problem list", store.list.title) { pickList() },
-            row("Problems per day", "${store.goal}") { pickGoal() },
+            row("Problems per day", if (store.chosenGoal == store.goal) "${store.goal}" else "${store.goal}, then ${store.chosenGoal}") { pickGoal() },
             row("Apps lock again at", clock(store.dayStartHour * 60)) { pickDayStart() },
             row("Time off", timeOff()) { startActivity(Intent(this, BreakActivity::class.java)) },
             row("Daily reminder", if (notify) clock(store.reminder) else "off") { if (notify) pickReminder(store, ::render) else askNotifications(store) },
@@ -286,9 +286,9 @@ class MainActivity : Activity() {
     }
 
     private fun pickGoal() {
-        choose("Problems per day", "Blocked apps open once you've solved this many. Anything extra still counts towards the list.", listOf("1", "2", "3", "4"), store.goal - 1) { i ->
-            if (i + 1 < store.goal && !store.mayRelax()) cantRelax()
-            else { store.goal = i + 1; changed() }
+        choose("Problems per day", "Blocked apps open once you've solved this many. Anything extra still counts towards the list.", listOf("1", "2", "3", "4"), store.chosenGoal - 1) { i ->
+            changeGoal(store, i + 1)
+            changed()
         }
     }
 

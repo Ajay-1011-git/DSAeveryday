@@ -56,9 +56,14 @@ class Store private constructor(private val ctx: Context) {
     var blocked: Set<String>
         get() = prefs.getStringSet("blocked", emptySet())!!.toSet()
         set(v) = prefs.edit().putStringSet("blocked", v).apply()
-    var goal: Int
-        get() = prefs.getInt("goal", 3)
-        set(v) = prefs.edit().putInt("goal", v).apply()
+    private var goals: Goal
+        get() = Goal(prefs.getInt("goal", 3), prefs.getInt("goalLater", 0).takeIf { it > 0 }, LocalDate.ofEpochDay(prefs.getLong("goalFrom", 0)))
+        set(v) = prefs.edit().putInt("goal", v.now).putInt("goalLater", v.later ?: 0).putLong("goalFrom", v.from?.toEpochDay() ?: 0).apply()
+    private fun today() = Rules(emptyList(), Config(dayStartHour = dayStartHour)).day(now())
+    val goal: Int get() = goals.on(today())
+    /** The number chosen last. Differs from [goal] while a lower one waits for the next day. */
+    val chosenGoal: Int get() = goals.chosen
+    fun changeGoal(to: Int) { goals = goals.change(to, today(), mayRelax()) }
     var dayStartHour: Int
         get() = prefs.getInt("dayStart", 6)
         set(v) = prefs.edit().putInt("dayStart", v).apply()

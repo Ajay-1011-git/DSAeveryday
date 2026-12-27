@@ -25,6 +25,18 @@ enum class Kind { NEW, REDO }
 /** A submission that counted towards a day's goal. */
 data class Credit(val day: LocalDate, val slug: String, val kind: Kind)
 
+/** Problems per day. A lower number can always be chosen, but [later] only takes over on [from], never on an unfinished day. */
+data class Goal(val now: Int, val later: Int? = null, val from: LocalDate? = null) {
+    fun on(day: LocalDate) = if (later != null && from != null && day >= from) later else now
+
+    /** What the person asked for last, whether or not it has started. */
+    val chosen get() = later ?: now
+
+    /** [free] once today is done, when any change may count at once. */
+    fun change(to: Int, today: LocalDate, free: Boolean) =
+        if (free || to >= on(today)) Goal(to) else Goal(on(today), to, today.plusDays(1))
+}
+
 /** Why there is no goal for a while. */
 enum class Away { TRIP, CARE }
 

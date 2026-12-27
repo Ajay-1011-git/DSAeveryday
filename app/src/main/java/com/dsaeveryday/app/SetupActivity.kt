@@ -214,10 +214,11 @@ class SetupActivity : Activity() {
         addView(options.top(20))
         addView(text("Problems per day", 16f, face = Face.MEDIUM).top(20))
         val goals = LinearLayout(context)
-        for (n in 1..4) goals.addView(button("$n", primary = n == store.goal) {
-            if (n < store.goal && !store.mayRelax()) cantRelax() else { store.goal = n; changed() }
+        for (n in 1..4) goals.addView(button("$n", primary = n == store.chosenGoal) {
+            changeGoal(store, n)
+            changed()
         }.apply {
-            contentDescription = "$n a day" + if (n == store.goal) ", chosen" else ""
+            contentDescription = "$n a day" + if (n == store.chosenGoal) ", chosen" else ""
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (n > 1) marginStart = dp(8) }
         })
         addView(goals.top(10))
