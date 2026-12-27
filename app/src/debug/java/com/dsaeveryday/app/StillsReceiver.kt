@@ -1,0 +1,71 @@
+package com.dsaeveryday.app
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import java.io.File
+import kotlin.concurrent.thread
+
+/** Debug builds only: saves every wallpaper style at several stages and screen shapes, so the artwork can be checked. */
+class StillsReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, i: Intent) {
+        if (i.getBooleanExtra("lockOnly", false)) {
+            // Imitates phones that keep a separate lock screen picture beside the live wallpaper.
+            val store = Store.get(ctx)
+            val (w, h) = Wallpaper.screenSize(ctx)
+            val picture = Artwork(w, h, store.rules.available().size).still(Wallpaper.look(store, Store.now()), 0f)
+            store.wallpaperId = android.app.WallpaperManager.getInstance(ctx).setBitmap(picture, null, false, android.app.WallpaperManager.FLAG_LOCK)
+            store.wallpaperOn = true
+            return
+        }
+        i.getStringExtra("style")?.let { name ->
+            // Switches style, list and progress while running, to compare how smoothly each one moves.
+            val store = Store.get(ctx)
+            store.style = Style.valueOf(name)
+            i.getStringExtra("list")?.let { store.list = ProblemList.valueOf(it) }
+            val n = i.getIntExtra("solved", -1)
+            if (n >= 0) store.update { it.copy(solved = store.rules.available().take(n).associate { p -> p.slug to 1L }) }
+            ProgressWidget.refresh(ctx)
+            return
+        }
+        val pieces = i.getIntExtra("pieces", 143)
+        val pending = goAsync()
+        val dir = ctx.getExternalFilesDir(null)!!
+        thread {
+            Style.entries.map { style -> thread {
+                fun save(name: String, w: Int, h: Int, look: Artwork.Look, t: Float) {
+                    val b = Artwork(w, h, pieces).still(look, t)
+                    File(dir, "${style.name}_$name.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+                }
+                val now = Artwork.Look(style, 45, 3, false)
+                fun card(name: String, wide: Int, high: Int, look: Artwork.Look, words: WidgetCard.Words) {
+                    val d = ctx.resources.displayMetrics.density
+                    val b = WidgetCard(ctx, (wide * d).toInt(), (high * d).toInt()).draw(look, 143, words)
+                    File(dir, "${style.name}_card_$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
+                val todo = WidgetCard.Words("3", "to solve today", "Maximum Depth of Binary Tree", "105 of 150 left")
+                card("wide", 360, 172, now, todo)
+                if (style == Style.TILES) {
+                    // The picture shown in the phone's widget picker.
+                    val full = WidgetCard(ctx, 1080, 516).draw(now, 143, todo)
+                    val small = Bitmap.createScaledBitmap(full, 540, 258, true)
+                    @Suppress("DEPRECATION")
+                    File(dir, "widget_preview.webp").outputStream().use { small.compress(Bitmap.CompressFormat.WEBP, 88, it) }
+                }
+                card("done", 360, 172, Artwork.Look(style, 100, 0, true), WidgetCard.Words("Done", "for today", "Next: Find Median from Data Stream", "50 of 150 left"))
+                card("small", 172, 172, now, todo)
+                card("low", 360, 100, now, todo)
+                card("big", 360, 360, Artwork.Look(style, 1, 4, false), WidgetCard.Words("4", "to solve today", "Two Sum", "149 of 150 left"))
+                save("lock", 1080, 2340, now, 0f)
+                save("half", 1080, 2340, now, 0.5f)
+                save("home", 1080, 2340, now, 1f)
+                save("full", 1080, 2340, Artwork.Look(style, 143, 0, true), 0f)
+                save("short", 720, 1280, Artwork.Look(style, 100, 4, false), 0f)
+                save("wide", 1800, 2200, Artwork.Look(style, 0, 4, false), 0f)
+            } }.forEach { it.join() }
+            android.util.Log.i("Stills", "done")
+            pending.finish()
+        }
+    }
+}

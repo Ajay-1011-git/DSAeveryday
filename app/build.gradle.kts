@@ -11,8 +11,8 @@ android {
         applicationId = "com.dsaeveryday.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 10
+        versionName = "1.8"
         buildConfigField("String", "LEETCODE_URL", "\"https://leetcode.com/graphql\"")
     }
 
@@ -26,10 +26,16 @@ android {
             }
         }
         release {
+            // Strips unused code and resources: most of the size was Kotlin library code the app never calls.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             // Personal app, installed directly on one phone, so the local debug key is enough.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    packaging { resources.excludes += listOf("kotlin/**", "META-INF/**", "DebugProbesKt.bin") }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
