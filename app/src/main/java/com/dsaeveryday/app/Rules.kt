@@ -25,6 +25,18 @@ enum class Kind { NEW, REDO }
 /** A submission that counted towards a day's goal. */
 data class Credit(val day: LocalDate, val slug: String, val kind: Kind)
 
+/** Why there is no goal for a while. */
+enum class Away { TRIP, CARE }
+
+/**
+ * Days without a goal, both ends included. A trip is planned ahead and costs one extra problem per day, solved before
+ * or after it; [packed] counts those. Care is for illness, your own or someone else's, and costs nothing.
+ */
+data class Break(val from: LocalDate, val to: LocalDate, val why: Away, val packed: Int = 0) {
+    operator fun contains(d: LocalDate) = d in from..to
+    val days get() = (to.toEpochDay() - from.toEpochDay()).toInt() + 1
+}
+
 data class Config(
     val goal: Int = 1,
     /** The day runs from this hour to the same hour tomorrow, so solving at 1am still counts for the evening before. */
@@ -45,6 +57,8 @@ data class State(
     val passUntil: Long = 0,
     /** Problems put off for later, oldest skip first. */
     val skipped: List<String> = emptyList(),
+    /** Trips and sick days, oldest first. Past ones stay, so the streak can step over them. */
+    val breaks: List<Break> = emptyList(),
 )
 
 class Rules(val problems: List<Problem>, val cfg: Config) {
@@ -101,7 +115,12 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
                 solved = if (before == null) s.solved + (sub.slug to sub.time) else s.solved,
                 credits = s.credits + Credit(d, sub.slug, kind),
             )
-            if (s.credits.count { it.day == d } >= cfg.goal) s = s.copy(doneDays = s.doneDays + d)
+            val count = s.credits.count { it.day == d }
+            val trip = trip(s)
+            // Anything beyond the usual goal goes towards the trip, and so does everything solved while away.
+            if (trip != null && owed(s) > 0 && (count > minOf(cfg.goal, MOST_A_DAY - 1) || d in trip))
+                s = s.copy(breaks = s.breaks.map { if (it == trip) it.copy(packed = it.packed + 1) else it })
+            if (count >= goalFor(s, d)) s = s.copy(doneDays = s.doneDays + d)
         }
         // Never 0 after a check, or the next one would be treated as the first again.
         val newest = submissions.maxOfOrNull { it.time } ?: 0
@@ -118,11 +137,12 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
 
     fun doneToday(s: State, now: Long) = day(now) in s.doneDays
 
-    fun leftToday(s: State, now: Long) = if (doneToday(s, now)) 0 else (cfg.goal - solvedToday(s, now)).coerceAtLeast(1)
+    fun leftToday(s: State, now: Long) = if (doneToday(s, now)) 0 else if (breakToday(s, now) != null) 0
+        else (goalFor(s, day(now)) - solvedToday(s, now)).coerceAtLeast(1)
 
     fun passActive(s: State, now: Long) = now < s.passUntil
 
-    fun locked(s: State, now: Long) = !doneToday(s, now) && !passActive(s, now)
+    fun locked(s: State, now: Long) = !doneToday(s, now) && !passActive(s, now) && breakToday(s, now) == null
 
     fun passesLeft(s: State, now: Long) =
         (WEEKLY_PASSES - s.passes.count { week(it) == week(day(now)) }).coerceAtLeast(0)
@@ -131,14 +151,88 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
         if (passesLeft(s, now) == 0) s
         else s.copy(passes = s.passes + day(now), passUntil = now + PASS_MINUTES * 60)
 
-    /** Days solved without ever missing two in a row. One missed day does not reset it. */
+    // Trips and sick days
+
+    /** The break covering [d]. Care comes first, so falling ill on a trip is not held against anyone. */
+    fun breakOn(s: State, d: LocalDate) = s.breaks.filter { d in it }.maxByOrNull { it.why }
+
+    fun breakToday(s: State, now: Long) = breakOn(s, day(now))
+
+    /** The latest trip: planned, under way, or over. */
+    fun trip(s: State) = s.breaks.lastOrNull { it.why == Away.TRIP }
+
+    /** Extra problems the latest trip costs. Days spent ill are free. */
+    fun cost(s: State): Int {
+        val t = trip(s) ?: return 0
+        return (0 until t.days).count { i -> breakOn(s, t.from.plusDays(i.toLong()))?.why == Away.TRIP }
+    }
+
+    /** Extra problems the latest trip still needs. */
+    fun owed(s: State) = (cost(s) - (trip(s)?.packed ?: 0)).coerceAtLeast(0)
+
+    /** What it takes to finish [d]: one more than usual while catching up, and a single one on the first day after illness. */
+    fun goalFor(s: State, d: LocalDate): Int {
+        val trip = trip(s)
+        return when {
+            breakOn(s, d) == null && breakOn(s, d.minusDays(1))?.why == Away.CARE -> 1
+            trip != null && d > trip.to && owed(s) > 0 -> maxOf(cfg.goal, minOf(cfg.goal + 1, MOST_A_DAY))
+            else -> cfg.goal
+        }
+    }
+
+    /** A new trip can be planned, or a planned one changed, unless one is under way or still to be made up. */
+    fun canPlanTrip(s: State, now: Long): Boolean {
+        val t = trip(s) ?: return true
+        return t.from > day(now) || t.to < day(now) && owed(s) == 0
+    }
+
+    /** Starts tomorrow at the earliest, so a trip never opens the apps today. */
+    fun planTrip(s: State, from: LocalDate, to: LocalDate, now: Long): State {
+        val today = day(now)
+        if (!canPlanTrip(s, now) || from <= today || to < from) return s
+        val old = trip(s)?.takeIf { it.from > today }
+        val new = Break(from, minOf(to, from.plusDays(LONGEST_TRIP - 1)), Away.TRIP)
+        return s.copy(breaks = s.breaks - setOfNotNull(old) + new.copy(packed = minOf(old?.packed ?: 0, new.days)))
+    }
+
+    /** Starts now or adds days to a running one. Nothing to earn, nothing to make up, and always allowed. */
+    fun takeCare(s: State, days: Int, now: Long): State {
+        val today = day(now)
+        val running = breakToday(s, now)?.takeIf { it.why == Away.CARE }
+        if (running != null) {
+            val to = minOf(running.to.plusDays(days.toLong()), today.plusDays(LONGEST_CARE - 1))
+            return s.copy(breaks = s.breaks.map { if (it == running) it.copy(to = maxOf(to, running.to)) else it })
+        }
+        // Nobody opens an app first when something happens, so the days just missed are covered too.
+        var from = today
+        repeat(CARE_LOOKS_BACK) {
+            val before = from.minusDays(1)
+            if (before !in s.doneDays && breakOn(s, before) == null) from = before
+        }
+        return s.copy(breaks = s.breaks + Break(from, today.plusDays(days - 1L), Away.CARE))
+    }
+
+    /** Back early: today counts again, and a trip costs only the days that were used. */
+    fun endBreak(s: State, now: Long): State {
+        val b = breakToday(s, now) ?: return s
+        val yesterday = day(now).minusDays(1)
+        return s.copy(breaks = s.breaks.mapNotNull { if (it != b) it else if (it.from > yesterday) null else it.copy(to = yesterday) })
+    }
+
+    /** Only before it starts. */
+    fun cancelTrip(s: State, now: Long): State {
+        val t = trip(s)?.takeIf { it.from > day(now) } ?: return s
+        return s.copy(breaks = s.breaks - t)
+    }
+
+    /** Days solved without ever missing two in a row. One missed day does not reset it, and breaks are stepped over. */
     fun streak(s: State, now: Long): Int {
         var d = day(now)
         // Today is still open, so it is not a miss yet.
         var misses = if (d in s.doneDays) 0 else -1
         var count = 0
         while (true) {
-            if (d in s.doneDays) { count++; misses = 0 } else if (++misses >= 2) return count
+            if (d in s.doneDays) { count++; misses = 0 } else if (breakOn(s, d) == null && ++misses >= 2) return count
             d = d.minusDays(1)
         }
     }
@@ -147,13 +241,23 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
     fun finishDay(s: State, now: Long): LocalDate? {
         val left = available().count { it.slug !in s.solved }
         if (left == 0) return null
-        val days = (left + cfg.goal - 1) / cfg.goal
-        return day(now).plusDays((if (doneToday(s, now)) days else days - 1).toLong())
+        var days = (left + cfg.goal - 1) / cfg.goal
+        var d = if (doneToday(s, now)) day(now).plusDays(1) else day(now)
+        while (true) {
+            if (breakOn(s, d) == null && --days == 0) return d
+            d = d.plusDays(1)
+        }
     }
 
     companion object {
         const val WEEKLY_REDOS = 2
         const val WEEKLY_PASSES = 2
         const val PASS_MINUTES = 15L
+        /** Catching up never asks for more than this in a day. */
+        const val MOST_A_DAY = 4
+        const val LONGEST_TRIP = 14L
+        /** Care can be extended again and again, a week ahead at most each time. */
+        const val LONGEST_CARE = 7L
+        const val CARE_LOOKS_BACK = 3
     }
 }

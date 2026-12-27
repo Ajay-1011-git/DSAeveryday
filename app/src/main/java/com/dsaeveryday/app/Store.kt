@@ -90,6 +90,9 @@ class Store private constructor(private val ctx: Context) {
     /** Nothing is blocked until there is an account to check, so setup can never trap you. */
     val ready get() = username.isNotEmpty() && setupDone
 
+    /** A trip or sick day: no goal, no reminders. */
+    fun onBreak() = rules.breakToday(state(), now()) != null
+
     fun locked() = ready && rules.locked(state(), now())
 
     /** Rules can always be made stricter. They can only be relaxed before setup or once today is done. */
@@ -113,6 +116,13 @@ class Store private constructor(private val ctx: Context) {
             passUntil = j.getLong("passUntil"),
             // Missing in data saved by version 1.3 and older.
             skipped = j.optJSONArray("skipped")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
+            // Missing in data saved by version 1.8 and older.
+            breaks = j.optJSONArray("breaks")?.let { a ->
+                List(a.length()) {
+                    val b = a.getJSONArray(it)
+                    Break(LocalDate.parse(b.getString(0)), LocalDate.parse(b.getString(1)), Away.valueOf(b.getString(2)), b.getInt(3))
+                }
+            } ?: emptyList(),
         )
     }
 
@@ -127,6 +137,7 @@ class Store private constructor(private val ctx: Context) {
             .put("passes", JSONArray(s.passes.map { it.toString() }))
             .put("passUntil", s.passUntil)
             .put("skipped", JSONArray(s.skipped))
+            .put("breaks", JSONArray(s.breaks.map { JSONArray(listOf(it.from.toString(), it.to.toString(), it.why.name, it.packed)) }))
         prefs.edit().putString("state", j.toString()).commit()
         return s
     }
