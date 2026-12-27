@@ -66,7 +66,7 @@ object Sync {
                 val now = Store.now()
                 val rules = store.rules
                 val s = store.update { rules.apply(it, r.submissions, now) }
-                if (rules.doneToday(s, now)) null else explain(store, rules, s, r.submissions, now)
+                if (rules.doneToday(s, now) || rules.breakToday(s, now) != null) null else explain(store, rules, s, r.submissions, now)
             }
         }
         ProgressWidget.refresh(ctx)

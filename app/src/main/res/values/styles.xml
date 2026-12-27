@@ -7,6 +7,7 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:timePickerDialogTheme">@style/PickerDialog</item>
+        <item name="android:datePickerDialogTheme">@style/PickerDialog</item>
     </style>
     <style name="PickerDialog" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">@color/mist</item>

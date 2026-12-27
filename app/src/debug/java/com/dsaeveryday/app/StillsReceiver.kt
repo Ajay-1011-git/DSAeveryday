@@ -55,6 +55,9 @@ class StillsReceiver : BroadcastReceiver() {
                 }
                 card("done", 360, 172, Artwork.Look(style, 100, 0, true), WidgetCard.Words("Done", "for today", "Next: Find Median from Data Stream", "50 of 150 left"))
                 card("small", 172, 172, now, todo)
+                val off = WidgetCard.Words("Off", "until Wed 30 Dec", "Next: Maximum Depth of Binary Tree", "105 of 150 left")
+                card("off", 360, 172, Artwork.Look(style, 45, 0, false), off)
+                card("offsmall", 172, 172, Artwork.Look(style, 45, 0, false), off)
                 card("low", 360, 100, now, todo)
                 card("big", 360, 360, Artwork.Look(style, 1, 4, false), WidgetCard.Words("4", "to solve today", "Two Sum", "149 of 150 left"))
                 save("lock", 1080, 2340, now, 0f)

@@ -48,7 +48,7 @@ class LockActivity : Activity() {
         icon()?.let { page.addView(it) }
         headline = text("${appName()} is locked", 40f)
         page.addView(headline.top(20))
-        subline = text(if (left == 1) "Solve 1 problem to unlock it for today." else "Solve $left problems to unlock it for today.", 16f, R.color.mist)
+        subline = text(if (rules.goalFor(s, rules.day(now)) > store.goal) "Solve $left to unlock it for today. One of today's is for your trip." else if (left == 1) "Solve 1 problem to unlock it for today." else "Solve $left problems to unlock it for today.", 16f, R.color.mist)
         subline.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         page.addView(subline.top(8))
         whileLocked = column()
@@ -67,6 +67,14 @@ class LockActivity : Activity() {
         }.top(8))
         whileLocked.addView(button("Close", primary = false) { goHome() }.top(8))
         whileLocked.addView(meta(if (passes == 0) "no passes left this week" else "$passes pass${if (passes == 1) "" else "es"} left this week").apply { gravity = Gravity.CENTER; setTextColor(getColor(R.color.mist)) }.top(16))
+
+        // Quiet, so it isn't a tempting way out, but there on the day it's needed.
+        whileLocked.addView(text("Unwell, or caring for someone?", 14f, R.color.mist).apply {
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            paint.isUnderlineText = true
+            setOnClickListener { startActivity(Intent(context, BreakActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
+        }.top(4))
 
         page.onInsets { l, t, r, b ->
             setPadding(l + dp(16), t + dp(64), r + dp(16), b + dp(16))

@@ -51,7 +51,8 @@ class MainActivity : Activity() {
         super.onResume()
         if (isFinishing) return
         render()
-        if (store.locked()) check()
+        // Also once today is done, so extra problems show up and pack a trip straight away.
+        if (store.ready) check()
     }
 
     private fun render() {
@@ -65,7 +66,7 @@ class MainActivity : Activity() {
 
         rules.nextProblem(s)?.let { p ->
             body.addView(card(
-                text(if (rules.doneToday(s, now)) "Next problem" else "Today's problem", 14f, R.color.ash),
+                text(if (rules.doneToday(s, now) || rules.breakToday(s, now) != null) "Next problem" else "Today's problem", 14f, R.color.ash),
                 text(p.title, 24f, face = Face.MEDIUM).top(4),
                 badges(p).top(12),
                 button("Open on LeetCode", primary = false) { openProblem(p.slug) }.top(20),
@@ -78,6 +79,10 @@ class MainActivity : Activity() {
                 }
             })
         }
+        val trip = rules.trip(s)
+        if (trip != null && (trip.to >= rules.day(now) || rules.owed(s) > 0)) body.addView(tripCard(s, rules, now).apply {
+            setOnClickListener { startActivity(Intent(context, BreakActivity::class.java)) }
+        }.top(12))
         body.addView(progress(s, rules, now).top(12))
         if (store.ready) {
             body.addView(week(s, rules, now).top(12))
@@ -102,6 +107,7 @@ class MainActivity : Activity() {
         }
         val done = rules.doneToday(s, now)
         val left = rules.leftToday(s, now)
+        val off = rules.breakToday(s, now)
         when {
             !BlockerService.isOn(this) -> {
                 headline("The app lock\nis off", "Your apps aren't blocked. The setup guide takes you to the switch.")
@@ -111,12 +117,18 @@ class MainActivity : Activity() {
                 headline("Nothing\nis locked", "Choose the apps to keep locked until you've met today's goal.")
                 box.addView(button("Choose apps") { startActivity(Intent(this, AppsActivity::class.java)) }.top(24))
             }
+            off != null -> {
+                val back = off.to.plusDays(1).short()
+                if (off.why == Away.CARE) headline("Take care", "Nothing to solve until $back. Your streak is waiting for you.", 56f)
+                else headline("Enjoy it", "Your apps stay open until $back. Your streak is waiting for you.", 56f)
+                box.addView(button("Change time off", primary = false) { startActivity(Intent(this, BreakActivity::class.java)) }.top(24))
+            }
             done -> headline("Unlocked", "Your apps stay open until ${clock(store.dayStartHour * 60)}.", 56f)
             else -> {
                 if (rules.passActive(s, now)) {
                     val end = Instant.ofEpochSecond(s.passUntil).atZone(ZoneId.systemDefault())
                     headline("On a pass", "Your apps lock again at ${clock(end.hour * 60 + end.minute)}. $left still to solve today.", 56f)
-                } else headline("Locked", if (left == 1) "Solve 1 problem and your apps open." else "Solve $left problems and your apps open.", 56f)
+                } else headline("Locked", if (rules.goalFor(s, rules.day(now)) > store.goal) "Solve $left and your apps open. One of today's is for your trip." else if (left == 1) "Solve 1 problem and your apps open." else "Solve $left problems and your apps open.", 56f)
                 message?.let { box.addView(text(it, 15f).top(16)) }
                 box.addView(button(if (checking) "Checking LeetCode…" else "Check LeetCode now") { check() }.apply { isEnabled = !checking }.top(24))
             }
@@ -162,12 +174,14 @@ class MainActivity : Activity() {
         for (back in 6 downTo 0) {
             val d = today.minusDays(back.toLong())
             val done = d in s.doneDays
+            val off = !done && rules.breakOn(s, d) != null
             val color = if (done) R.color.iron else if (back == 0) R.color.white else R.color.ash
             keys.addView(text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), 15f, color, Face.MEDIUM).apply {
                 gravity = Gravity.CENTER
                 background = if (done) KeyDrawable(context, getColor(R.color.mist), 8f, ring = 0)
+                else if (off) KeyDrawable(context, getColor(R.color.graphite), 22f, ring = 0)
                 else KeyDrawable(context, getColor(R.color.obsidian), 8f, ring = if (back == 0) 0x99FFFFFF.toInt() else 0x26FFFFFF)
-                contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + if (done) ", solved" else ", not solved"
+                contentDescription = d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + if (done) ", solved" else if (off) ", time off" else ", not solved"
                 layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (back > 0) marginEnd = dp(6) }
             })
         }
@@ -189,6 +203,7 @@ class MainActivity : Activity() {
             row("Problem list", store.list.title) { pickList() },
             row("Problems per day", "${store.goal}") { pickGoal() },
             row("Apps lock again at", clock(store.dayStartHour * 60)) { pickDayStart() },
+            row("Time off", timeOff()) { startActivity(Intent(this, BreakActivity::class.java)) },
             row("Daily reminder", if (notify) clock(store.reminder) else "off") { if (notify) pickReminder(store, ::render) else askNotifications(store) },
             row("LeetCode username", store.username) { if (store.mayRelax()) askUsername() else cantRelax() },
             line(
@@ -208,6 +223,14 @@ class MainActivity : Activity() {
                 addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             }
         }
+    }
+
+    private fun timeOff(): String {
+        val s = store.state()
+        val rules = store.rules
+        val today = rules.day(Store.now())
+        rules.breakOn(s, today)?.let { return "until ${it.to.plusDays(1).short()}" }
+        return rules.trip(s)?.takeIf { it.from > today }?.let { "from ${it.from.short()}" } ?: "none"
     }
 
     private fun check() {

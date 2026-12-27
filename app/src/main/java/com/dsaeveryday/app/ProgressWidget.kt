@@ -58,6 +58,7 @@ class ProgressWidget : AppWidgetProvider() {
             return when {
                 !store.ready -> WidgetCard.Words("Hello", "Tap to set up", "", count)
                 rules.doneToday(s, now) -> WidgetCard.Words("Done", "for today", "Next: $next", count)
+                rules.breakToday(s, now) != null -> WidgetCard.Words("Off", "until ${rules.breakToday(s, now)!!.to.plusDays(1).short()}", "Next: $next", count)
                 else -> WidgetCard.Words("${rules.leftToday(s, now)}", "to solve today", next, count)
             }
         }

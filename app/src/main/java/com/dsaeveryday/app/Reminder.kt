@@ -55,7 +55,7 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Reminder.schedule(ctx)
         val store = Store.get(ctx)
-        if (!store.ready) return
+        if (!store.ready || store.onBreak()) return
         val pending = goAsync()
         thread {
             try {
