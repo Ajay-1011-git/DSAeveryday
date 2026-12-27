@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.os.Build
 import android.view.animation.PathInterpolator
 import kotlin.math.PI
 import kotlin.math.abs
@@ -204,9 +203,7 @@ class Artwork(private val w: Int, h: Int, private val total: Int, private val co
         val foot = height * if (compact) 0.995f else 0.895f
         val stack = if (compact) (height - headroom / scale) * 0.985f else 1335f * tall
         horizon.fill(Float.MAX_VALUE)
-        // Before Android 10 a hardware canvas can't draw a mesh.
-        val mesh = if (Build.VERSION.SDK_INT >= 29 || !c.isHardwareAccelerated) ribbon else null
-        paint.style = Paint.Style.STROKE
+        mesh.begin(c, 1 / scale)
         for (j in 0 until total) {
             val u = j / total.toFloat()
             val e = ease(t * 1.45f - u * 0.45f)
@@ -231,82 +228,12 @@ class Artwork(private val w: Int, h: Int, private val total: Int, private val co
             for (k in 0 until points) if (line[k] < horizon[k]) horizon[k] = line[k]
             val color = if (hot) look.style.hot else if (lit) mix(ink, ground, e * 0.62f) else mix(ink, ground, (if (compact) 0.92f else 0.72f) + e * 0.08f)
             val thick = if (hot) 7f else (if (lit) 2.6f else 1.6f) * dense
-            if (mesh != null) mesh.add(c, segments, n, thick, 1 / scale, color)
-            else {
-                paint.color = color
-                paint.strokeWidth = thick
-                c.drawLines(segments, 0, n, paint)
-            }
+            mesh.lines(segments, n, thick, color)
         }
-        mesh?.flush(c)
+        mesh.end()
     }
 
-    private val ribbon by lazy { Ribbon() }
-
-    /**
-     * Turns thousands of short lines into one mesh with soft edges. Android draws each line of a drawLines call
-     * as its own shape, which is far too slow to animate.
-     */
-    private class Ribbon {
-        private val paint = Paint().apply { color = Color.WHITE }
-        private val spots = FloatArray(ROOM * 2)
-        private val colors = IntArray(ROOM)
-        private val order = ShortArray(ROOM * 9)
-        private var used = 0
-        private var corners = 0
-
-        /** [lines] holds x, y, x, y for each piece; pieces that touch are joined. [soft] is the width of one pixel. */
-        fun add(c: Canvas, lines: FloatArray, count: Int, thick: Float, soft: Float, color: Int) {
-            val inner = maxOf(0f, (thick - soft) / 2)
-            val outer = (thick + soft) / 2
-            val clear = color and 0xFFFFFF
-            var i = 0
-            while (i < count) {
-                if (used + 8 > ROOM) flush(c)
-                val joined = used >= 4 && i > 0 && lines[i] == lines[i - 2] && lines[i + 1] == lines[i - 1] && corners > 0
-                val more = i + 4 < count && lines[i + 4] == lines[i + 2] && lines[i + 5] == lines[i + 3]
-                if (!joined) end(lines[i], lines[i + 1], lines[i + 2] - lines[i], lines[i + 3] - lines[i + 1], inner, outer, color, clear)
-                // Between two pieces the edge points along both, so the ribbon bends without a notch.
-                val dx = (if (more) lines[i + 6] else lines[i + 2]) - lines[i]
-                val dy = (if (more) lines[i + 7] else lines[i + 3]) - lines[i + 1]
-                end(lines[i + 2], lines[i + 3], dx, dy, inner, outer, color, clear)
-                for (k in 0 until 3) {
-                    val a = used - 8 + k
-                    order[corners++] = a.toShort(); order[corners++] = (a + 1).toShort(); order[corners++] = (a + 4).toShort()
-                    order[corners++] = (a + 1).toShort(); order[corners++] = (a + 5).toShort(); order[corners++] = (a + 4).toShort()
-                }
-                i += 4
-            }
-        }
-
-        /** Four corners across the ribbon: clear, solid, solid, clear. */
-        private fun end(x: Float, y: Float, dx: Float, dy: Float, inner: Float, outer: Float, color: Int, clear: Int) {
-            val long = sqrt(dx * dx + dy * dy)
-            val nx = -dy / long
-            val ny = dx / long
-            corner(x + nx * outer, y + ny * outer, clear)
-            corner(x + nx * inner, y + ny * inner, color)
-            corner(x - nx * inner, y - ny * inner, color)
-            corner(x - nx * outer, y - ny * outer, clear)
-        }
-
-        private fun corner(x: Float, y: Float, color: Int) {
-            spots[used * 2] = x
-            spots[used * 2 + 1] = y
-            colors[used++] = color
-        }
-
-        fun flush(c: Canvas) {
-            if (corners > 0) c.drawVertices(Canvas.VertexMode.TRIANGLES, used * 2, spots, 0, null, 0, colors, 0, order, 0, corners, paint)
-            used = 0
-            corners = 0
-        }
-
-        private companion object {
-            /** Corners per drawing call; an index can't go past 65535. */
-            const val ROOM = 32_000
-        }
-    }
+    private val mesh by lazy { Mesh() }
 
     private fun hills(out: FloatArray, base: Float, rise: Float, u: Float, e: Float, j: Int) {
         for (m in waves.indices) {
