@@ -58,7 +58,7 @@ class SetupActivity : Activity() {
         if (again) store.setupDone = true else store.setupStep = store.setupStep
         step = Step.entries[b?.getInt(STEP) ?: if (intent.hasExtra(STEP)) intent.getIntExtra(STEP, 0) else if (again) 0 else store.setupStep.coerceIn(0, Step.entries.size - 1)]
         only = intent.hasExtra(STEP)
-        if (fromFile()) path = Path.TRY_ONCE
+        path = Path.entries.firstOrNull { it.name == store.lockPath } ?: if (fromFile()) Path.TRY_ONCE else Path.SWITCH
         AppsActivity.beginChanges(store)
 
         picture = Picture(this)
@@ -299,14 +299,14 @@ class SetupActivity : Activity() {
         when (path) {
             // Android only offers the way out after the switch has been tried once.
             Path.TRY_ONCE -> {
-                headline("Turn on the app lock", "Your phone protects this switch, so it takes one extra step. First, tap it once and close the message that says it's restricted.")
-                addView(steps(if (samsung) listOf("Tap Installed apps", "Tap $name", "Close the message and come back") else listOf("Tap $name", "Close the message and come back")).top(20))
+                headline("Turn on the app lock", "The switch looks greyed out at first, because this app came from a file. Tap it anyway, and your phone will offer a way to allow it.")
+                addView(steps(if (samsung) listOf("Tap Installed apps", "Tap the grey $name", "Close the message and come back") else listOf("Tap the grey $name", "Close the message and come back")).top(20))
                 main("Open the switch") { openLock(samsung, name) }
                 other("Not now") { next() }
             }
             Path.APP_INFO -> {
-                headline("Allow the switch", "Now tell your phone this app may use it.")
-                addView(steps(listOf("Tap ⋮ at the top right", "Tap Allow restricted settings", "Come back here")).top(20))
+                headline("Allow the switch", "Now tell your phone this app may use the greyed out switch. You only do this once.")
+                addView(steps(listOf("Tap ⋮ at the top right", "Tap Allow restricted settings", "Confirm it's you, then come back")).top(20))
                 main("Open App info") { openAppInfo() }
                 other("Back to the switch") { path = Path.SWITCH; show(0) }
             }
@@ -314,7 +314,7 @@ class SetupActivity : Activity() {
                 headline("Turn on the app lock", "Android will warn that it can watch your screen. This app only sees which app is open, not what's in it.")
                 addView(steps(if (samsung) listOf("Tap Installed apps", "Tap $name", "Switch it on and tap Allow") else listOf("Tap $name", "Switch it on and tap Allow")).top(20))
                 main("Open the switch") { openLock(samsung, name) }
-                if (triedSwitch && Build.VERSION.SDK_INT >= 33) other("The switch is greyed out") { path = Path.APP_INFO; show(0) }
+                if (Build.VERSION.SDK_INT >= 33 && (triedSwitch || fromFile())) other("The switch is greyed out") { path = Path.APP_INFO; show(0) }
                 other("Not now") { next() }
             }
         }
@@ -328,6 +328,7 @@ class SetupActivity : Activity() {
      * An app can't ask whether that has happened yet, so the guide remembers how far the person has come.
      */
     private var path = Path.SWITCH
+        set(v) { field = v; store.lockPath = v.name }
     private var triedSwitch = false
 
     private fun fromFile() = Build.VERSION.SDK_INT >= 33 && runCatching {
@@ -353,13 +354,13 @@ class SetupActivity : Activity() {
         waitingForLock = true
         if (path == Path.TRY_ONCE) path = Path.APP_INFO
         triedSwitch = true
-        open(BlockerService.settingsIntent(this))
+        open(BlockerService.settingsIntent(this).addFlags(APART))
         Toast.makeText(this, if (samsung) "Installed apps, then $name" else "Tap $name", Toast.LENGTH_LONG).show()
     }
 
     private fun openAppInfo() {
         path = Path.SWITCH
-        open(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+        open(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")).addFlags(APART))
     }
 
     private fun open(i: Intent) {
@@ -427,6 +428,9 @@ class SetupActivity : Activity() {
     override fun onBackPressed() { if (step.ordinal > 0 && !only) go(step.ordinal - 1) else leave() }
 
     companion object {
+        /** Settings opens beside this app, not inside it, so tapping the app's icon always leads back to the guide. */
+        private const val APART = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+
         private const val STEP = "step"
         private val SWITCHES = setOf(Step.LOCK, Step.BATTERY, Step.REMINDER)
         /** Set while the person is off turning on the lock, so the app can bring them straight back. */

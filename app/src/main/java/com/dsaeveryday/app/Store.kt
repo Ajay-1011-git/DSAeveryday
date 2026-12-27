@@ -45,6 +45,11 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getInt("setupStep", 0)
         set(v) = prefs.edit().putInt("setupStep", v).apply()
 
+    /** How far someone has come in allowing the app lock, kept because Android may close the app meanwhile. */
+    var lockPath: String?
+        get() = prefs.getString("lockPath", null)
+        set(v) = prefs.edit().putString("lockPath", v).apply()
+
     var username: String
         get() = prefs.getString("username", "")!!
         set(v) = prefs.edit().putString("username", v).apply()
