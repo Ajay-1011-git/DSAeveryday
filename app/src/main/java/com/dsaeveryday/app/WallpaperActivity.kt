@@ -152,35 +152,41 @@ class ArtView(ctx: Context, w: Int, h: Int, pieces: Int, crop: Float = 0f) : Vie
 
     override fun onDetachedFromWindow() { motion?.cancel(); super.onDetachedFromWindow() }
 }
-/** The three styles side by side, showing real progress or at least [atLeast] pieces, so a new start isn't an empty picture. */
-class StylePicker(ctx: Context, store: Store, pieces: Int, width: Int, atLeast: Int = 0, pick: (Style) -> Unit) : LinearLayout(ctx) {
+/** Every style, three to a row, showing real progress or at least [atLeast] pieces, so a new start isn't an empty picture. [shape] is height over width. */
+class StylePicker(ctx: Context, store: Store, pieces: Int, width: Int, atLeast: Int = 0, shape: Float = 1f, pick: (Style) -> Unit) : LinearLayout(ctx) {
+    private val cards: List<View>
+
     init {
+        orientation = VERTICAL
         val (sw, sh) = Wallpaper.screenSize(ctx)
         val gap = ctx.dp(10)
-        val small = (width - gap * 2) / 3
-        Style.entries.forEachIndexed { i, style ->
-            val thumb = ArtView(ctx, small, small, pieces, crop = sh / sw.toFloat()).apply {
+        val small = (width - gap * 2) / ACROSS
+        cards = Style.entries.mapIndexed { i, style ->
+            val thumb = ArtView(ctx, small, (small * shape).toInt(), pieces, crop = sh / sw.toFloat()).apply {
                 look = Wallpaper.look(store, Store.now(), style = style).let { it.copy(solved = maxOf(it.solved, atLeast)) }
-                layoutParams = LayoutParams(small, small)
+                layoutParams = LayoutParams(small, (small * shape).toInt())
             }
-            addView(ctx.column().apply {
+            ctx.column().apply {
                 addView(thumb)
-                addView(ctx.text(style.title, 14f, face = Face.MEDIUM).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10)) })
+                addView(ctx.text(style.title, 14f, face = Face.MEDIUM).apply { gravity = Gravity.CENTER; setPadding(0, ctx.dp(10), 0, ctx.dp(10)) })
                 clipToOutline = true
                 outlineProvider = object : ViewOutlineProvider() {
                     override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, ctx.dp(14).toFloat())
                 }
                 isClickable = true
                 isFocusable = true
-                layoutParams = LayoutParams(small, LayoutParams.WRAP_CONTENT).apply { if (i > 0) marginStart = gap }
+                layoutParams = LayoutParams(small, LayoutParams.WRAP_CONTENT).apply { if (i % ACROSS > 0) marginStart = gap }
                 setOnClickListener { pick(style) }
-            })
+            }
+        }
+        cards.chunked(ACROSS).forEachIndexed { i, row ->
+            addView(LinearLayout(ctx).apply { row.forEach { addView(it) } }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = gap })
         }
     }
 
     fun mark(chosen: Style) = Style.entries.forEachIndexed { i, style ->
         val on = style == chosen
-        getChildAt(i).apply {
+        cards[i].apply {
             isSelected = on
             contentDescription = style.title + if (on) ", chosen" else ""
             background = KeyDrawable(context, context.getColor(R.color.graphite), 14f)
@@ -191,7 +197,7 @@ class StylePicker(ctx: Context, store: Store, pieces: Int, width: Int, atLeast: 
         }
     }
 
-    private fun dp(v: Int) = context.dp(v)
+    private companion object { const val ACROSS = 3 }
 }
 
 fun Activity.replaceWallpapers(done: () -> Unit) = panel("Replace your wallpapers?", "This replaces your lock and home screen pictures, and the app can't bring them back. If you want them later, make sure you have a copy.\n\nNext, your phone shows its own wallpaper screen. Set it there for the home screen, or for both if it offers that.") { dialog ->

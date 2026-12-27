@@ -369,16 +369,22 @@ class SetupActivity : Activity() {
     }
 
     private fun LinearLayout.look() {
-        headline("See it everywhere", "Your progress as a picture on your lock and home screens. Every piece is a problem, and only you know what it means.")
-        val picker = StylePicker(context, store, store.rules.available().size, resources.displayMetrics.widthPixels - dp(40), store.rules.available().size * 45 / 100) { store.style = it; changed() }
+        headline("See it everywhere", "A picture of your progress. Every piece is a problem, and only you know that.")
+        val picker = StylePicker(context, store, store.rules.available().size, resources.displayMetrics.widthPixels - dp(40), store.rules.available().size * 45 / 100, shape = 0.68f) { store.style = it; changed() }
         picker.mark(store.style)
         addView(picker.top(20))
         if (hasWallpaper()) addView(text("Your wallpaper is set.", 15f, R.color.mist).top(16))
-        else if (canWallpaper()) addView(button("Use as my wallpaper", primary = false) { replaceWallpapers { show(0) } }.top(16))
         if (hasWidget()) addView(text("Your widget is on the home screen.", 15f, R.color.mist).top(12))
-        else if (canWidget()) addView(button("Add the widget", primary = false) {
-            AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, ProgressWidget::class.java), null, null)
-        }.top(8))
+        // Side by side, so both are in view without scrolling.
+        val left = listOfNotNull(
+            if (!hasWallpaper() && canWallpaper()) button("Set wallpaper", primary = false) { replaceWallpapers { show(0) } } else null,
+            if (!hasWidget() && canWidget()) button("Add widget", primary = false) {
+                AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, ProgressWidget::class.java), null, null)
+            } else null,
+        )
+        if (left.isNotEmpty()) addView(LinearLayout(context).apply {
+            left.forEachIndexed { i, b -> addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = dp(10) }) }
+        }.top(14))
         main("Continue") { next() }
     }
 
