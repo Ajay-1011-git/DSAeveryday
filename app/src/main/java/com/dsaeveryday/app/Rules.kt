@@ -80,8 +80,13 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
         val firstCheck = start.lastProcessed == 0L
         val today = day(now)
         for (sub in submissions.sortedBy { it.time }) {
-            if (sub.time <= start.lastProcessed || sub.slug !in bySlug) continue
+            if (sub.time <= start.lastProcessed) continue
             val d = day(sub.time)
+            if (sub.slug !in bySlug) {
+                // Not on this list, so it earns nothing, but it is remembered in case the list changes.
+                if (sub.slug !in s.solved) s = s.copy(solved = s.solved + (sub.slug to sub.time))
+                continue
+            }
             if (firstCheck && d < today) {
                 // Solved before the app was installed: part of the progress, but earns nothing.
                 s = s.copy(solved = s.solved + (sub.slug to sub.time))

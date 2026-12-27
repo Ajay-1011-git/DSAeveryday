@@ -8,9 +8,7 @@
     <color name="ash">#9C9C9D</color>
     <color name="mist">#E6E6E6</color>
     <color name="white">#FFFFFF</color>
-    <!-- Brand mark only: logo, hero artwork and the one key that is next. Never text or buttons. -->
-    <color name="coral">#FF6363</color>
-    <color name="ember">#452324</color>
+    <!-- The logo, in the Tiles colours. -->
     <color name="tile_ink">#22211F</color>
     <color name="bone">#ECE4D2</color>
     <color name="sun">#FF4A26</color>

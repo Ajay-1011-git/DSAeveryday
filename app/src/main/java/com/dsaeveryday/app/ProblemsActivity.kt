@@ -21,7 +21,7 @@ class ProblemsActivity : Activity() {
         store = Store.get(this)
         val s = store.state()
         val page = column()
-        page.addView(titleBar("NeetCode 150"))
+        page.addView(titleBar(store.list.title))
         page.addView(text("Tick what you've already finished on neetcode.io. This only updates your progress. Your apps unlock when LeetCode accepts a solution.", 15f, R.color.ash).top(16))
         val search = input("Search problems")
         page.addView(search.top(16))

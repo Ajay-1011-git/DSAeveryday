@@ -22,7 +22,7 @@ class LockActivity : Activity() {
     /** Everything that stops making sense the moment it unlocks. */
     private lateinit var whileLocked: LinearLayout
     private lateinit var checkButton: Button
-    private lateinit var art: HeroArt
+    private var art: HeroArt? = null
     private var target = ""
     private var checking = false
 
@@ -44,13 +44,11 @@ class LockActivity : Activity() {
         val rules = store.rules
         val now = Store.now()
         val left = rules.leftToday(s, now)
-        art = HeroArt()
-
         val page = column().apply { gravity = Gravity.BOTTOM }
         icon()?.let { page.addView(it) }
         headline = text("${appName()} is locked", 40f)
         page.addView(headline.top(20))
-        subline = text(if (left == 1) "Solve 1 problem to unlock it for today." else "Solve $left problems to unlock it for today.", 16f, R.color.ash)
+        subline = text(if (left == 1) "Solve 1 problem to unlock it for today." else "Solve $left problems to unlock it for today.", 16f, R.color.mist)
         subline.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         page.addView(subline.top(8))
         whileLocked = column()
@@ -68,10 +66,13 @@ class LockActivity : Activity() {
             openTarget()
         }.top(8))
         whileLocked.addView(button("Close", primary = false) { goHome() }.top(8))
-        whileLocked.addView(meta(if (passes == 0) "no passes left this week" else "$passes pass${if (passes == 1) "" else "es"} left this week").apply { gravity = Gravity.CENTER }.top(16))
+        whileLocked.addView(meta(if (passes == 0) "no passes left this week" else "$passes pass${if (passes == 1) "" else "es"} left this week").apply { gravity = Gravity.CENTER; setTextColor(getColor(R.color.mist)) }.top(16))
 
-        page.onInsets { l, t, r, b -> setPadding(l + dp(16), t + dp(64), r + dp(16), b + dp(16)) }
-        page.background = art
+        page.onInsets { l, t, r, b ->
+            setPadding(l + dp(16), t + dp(64), r + dp(16), b + dp(16))
+            art = HeroArt(Wallpaper.look(store, now), rules.available().size, t + dp(8)).also { it.above(headline, dp(16)) }
+            background = art
+        }
         setContentView(scrolling(page))
         check()
     }
@@ -90,13 +91,13 @@ class LockActivity : Activity() {
         ).apply { setPadding(dp(12), dp(6), dp(12), dp(12)) })
         addView(line(
             column().apply {
-                addView(text(p?.title ?: "Repeat any NeetCode problem", 20f, face = Face.MEDIUM))
-                if (p != null) addView(text("${p.difficulty}, ${p.category}", 14f, R.color.mist).top(2))
+                addView(text(p?.title ?: "Repeat any problem on your list", 20f, R.color.canvas, Face.MEDIUM))
+                if (p != null) addView(text("${p.difficulty}, ${p.category}", 14f, R.color.canvas).top(2))
                 layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
             },
         ).apply {
-            if (p != null) addView(text("#${p.id}", 12f, R.color.mist, Face.MONO))
-            background = KeyDrawable(context, getColor(R.color.ember), 10f, ring = 0x66FF6363)
+            if (p != null) addView(text("#${p.id}", 12f, R.color.canvas, Face.MONO))
+            background = KeyDrawable(context, store.style.hot, 10f, ring = 0)
             setPadding(dp(14), dp(14), dp(14), dp(14))
         })
         val note = if (p == null) "Repeats count now that you've solved everything available" else "${total - solved} problem${if (total - solved == 1) "" else "s"} still pending"
@@ -134,13 +135,13 @@ class LockActivity : Activity() {
         }
     }
 
-    /** The coral turns blue for a moment before the app opens. */
+    /** The background turns green for a moment before the app opens. */
     private fun celebrate() {
         headline.text = "Unlocked"
         subline.text = "Solved. Your apps are open for today."
         // Invisible, not gone, so the headline stays put. Nothing left to tap, so no pass is wasted.
         whileLocked.visibility = View.INVISIBLE
-        art.animateTo(1f, 500)
+        art?.animateTo(1f, 500)
         val animated = ValueAnimator.areAnimatorsEnabled()
         headline.postDelayed({
             if (isDestroyed || isFinishing) return@postDelayed

@@ -27,7 +27,7 @@ import kotlin.concurrent.thread
 class MainActivity : Activity() {
     private lateinit var store: Store
     private lateinit var page: LinearLayout
-    private val art = HeroArt()
+    private var art: HeroArt? = null
     private var insetTop = 0
     private var insetBottom = 0
     private var checking = false
@@ -36,7 +36,10 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         store = Store.get(this)
-        if (store.ready && !store.locked()) art.mix = 1f
+        if (!store.setupDone) {
+            startActivity(Intent(this, SetupActivity::class.java))
+            return finish()
+        }
         page = column()
         page.onInsets { _, t, _, bottom ->
             if (t != insetTop || bottom != insetBottom) { insetTop = t; insetBottom = bottom; post(::render) }
@@ -46,6 +49,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (isFinishing) return
         render()
         if (store.locked()) check()
     }
@@ -83,29 +87,28 @@ class MainActivity : Activity() {
 
     private fun hero(s: State, rules: Rules, now: Long): View {
         val streak = rules.streak(s, now)
+        val look = Wallpaper.look(store, now)
+        val before = art?.mix
+        val fresh = HeroArt(look, rules.available().size, insetTop + dp(68))
+        art = fresh
         val box = column().apply {
-            background = art
+            background = fresh
             setPadding(dp(16), insetTop + dp(12), dp(16), dp(24))
             addView(navBar(if (streak > 0) "$streak-day streak" else null))
         }
         fun headline(big: String, small: String, size: Float = 40f) {
-            box.addView(text(big, size).top(if (size > 50f) 150 else 120))
-            box.addView(text(small, 16f, R.color.ash).top(8))
+            box.addView(text(big, size).top(if (size > 50f) 220 else 190).also { fresh.above(it, dp(20)) })
+            box.addView(text(small, 16f, R.color.mist).top(8))
         }
         val done = rules.doneToday(s, now)
         val left = rules.leftToday(s, now)
         when {
-            !store.ready -> {
-                headline("Set up\nthe lock", "Enter your LeetCode username, so the app can see what you solve on your laptop. It never needs your password.")
-                box.addView(button("Add LeetCode username") { askUsername() }.top(24))
-            }
             !BlockerService.isOn(this) -> {
-                headline("Turn on\nthe app lock", "Your apps aren't blocked yet. Find “DSA Everyday app lock” in Accessibility settings and switch it on.\n\nAndroid will warn that it can watch your screen. This app only sees which app is open, not what's in it.")
-                box.addView(button("Open Accessibility settings") { startActivity(BlockerService.settingsIntent()) }.top(24))
-                box.addView(button("The switch is greyed out", primary = false) { explainRestricted() }.top(8))
+                headline("The app lock\nis off", "Your apps aren't blocked. The setup guide takes you to the switch.")
+                box.addView(button("Turn it on") { startActivity(SetupActivity.lock(this)) }.top(24))
             }
             store.blocked.isEmpty() -> {
-                headline("Nothing\nis locked", "Choose the social media apps to keep locked until you've solved today's problem.")
+                headline("Nothing\nis locked", "Choose the apps to keep locked until you've met today's goal.")
                 box.addView(button("Choose apps") { startActivity(Intent(this, AppsActivity::class.java)) }.top(24))
             }
             done -> headline("Unlocked", "Your apps stay open until ${clock(store.dayStartHour * 60)}.", 56f)
@@ -121,9 +124,10 @@ class MainActivity : Activity() {
         if (store.ready && store.blocked.isNotEmpty()) {
             val apps = store.blocked.size
             val passes = rules.passesLeft(s, now)
-            box.addView(meta("$apps social app${if (apps == 1) "" else "s"}", "$passes pass${if (passes == 1) "" else "es"} left").top(16))
+            box.addView(meta("$apps blocked app${if (apps == 1) "" else "s"}", "$passes pass${if (passes == 1) "" else "es"} left").apply { setTextColor(getColor(R.color.mist)) }.top(16))
         }
-        art.animateTo(if (store.ready && done) 1f else 0f)
+        // The colour changes in front of you when a check finds today solved.
+        if (before != null && before != fresh.mix) { val target = fresh.mix; fresh.mix = before; fresh.animateTo(target) }
         return box
     }
 
@@ -135,11 +139,11 @@ class MainActivity : Activity() {
                 text("$solved", 40f),
                 text("of $total solved", 16f, R.color.ash).apply { setPadding(dp(10), dp(12), 0, 0) },
             ),
-            KeyGrid(this, KeyGrid.keys(store, s), 15).apply { contentDescription = "$solved of $total problems solved" }.top(16),
+            KeyGrid(this, KeyGrid.keys(store, s), if (total > 200) 25 else 15, store.style.hot).apply { contentDescription = "$solved of $total problems solved" }.top(16),
             text(when {
                 solved == total -> "Every key is lit. Repeat problems to stay sharp."
                 rules.nextProblem(s) == null -> "The ${total - solved} left need LeetCode Premium. Until then, repeats keep your apps unlocking."
-                else -> "One key per problem. The coral one is next."
+                else -> "One key per problem. The bright one is next."
             }, 14f, R.color.ash).top(14),
             meta(*listOfNotNull("${total - solved} pending", rules.finishDay(s, now)?.let { "finish ${it.pretty()}" }).toTypedArray()).top(8),
             button("See all problems", primary = false) { startActivity(Intent(this, ProblemsActivity::class.java)) }.top(20),
@@ -180,10 +184,12 @@ class MainActivity : Activity() {
         val premium = keyCheck("I have LeetCode Premium", store.hasPremium)
         premium.setOnClickListener { store.hasPremium = premium.isChecked; changed() }
         val rows = listOf(
+            row("Lock and home screen", if (store.wallpaperOn || Wallpaper.live(this)) "on" else "off") { startActivity(Intent(this, WallpaperActivity::class.java)) },
             row("Blocked apps", if (apps == 0) "none yet" else "$apps") { startActivity(Intent(this, AppsActivity::class.java)) },
+            row("Problem list", store.list.title) { pickList() },
             row("Problems per day", "${store.goal}") { pickGoal() },
             row("Apps lock again at", clock(store.dayStartHour * 60)) { pickDayStart() },
-            row("Daily reminder", if (notify) clock(store.reminder) else "off") { if (notify) pickReminder() else askNotifications() },
+            row("Daily reminder", if (notify) clock(store.reminder) else "off") { if (notify) pickReminder(store, ::render) else askNotifications(store) },
             row("LeetCode username", store.username) { if (store.mayRelax()) askUsername() else cantRelax() },
             line(
                 text("I have LeetCode Premium").apply {
@@ -193,6 +199,7 @@ class MainActivity : Activity() {
                 },
                 premium.apply { translationX = dp(12).toFloat() },
             ).apply { minimumHeight = dp(56); setOnClickListener { premium.performClick() } },
+            row("Setup guide", "") { startActivity(Intent(this, SetupActivity::class.java)) },
         )
         return card().apply {
             setPadding(dp(20), dp(8), dp(20), dp(8))
@@ -223,7 +230,7 @@ class MainActivity : Activity() {
             fun fail(why: String) { error.text = why; error.visibility = View.VISIBLE }
             lateinit var save: android.widget.Button
             save = button("Save") {
-                val name = input.text.toString().trim().trimEnd('/').substringAfterLast('/')
+                val name = username(input.text.toString())
                 if (name.isEmpty()) return@button fail("Enter your username.")
                 save.isEnabled = false
                 save.text = "Checking…"
@@ -250,37 +257,25 @@ class MainActivity : Activity() {
     }
 
     private fun saveUsername(name: String) {
-        val firstTime = !store.ready
         store.username = name
         store.update { it.copy(lastProcessed = 0) }
-        if (firstTime) {
-            store.blocked = SocialApps.DEFAULT.filter { packageManager.getLaunchIntentForPackage(it) != null }.toSet()
-            askNotifications()
-        }
         check()
     }
 
-    private fun askNotifications() {
-        if (Build.VERSION.SDK_INT < 33) return
-        if (store.askedNotifications && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
-            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-        else requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        store.askedNotifications = true
-    }
-
-    private fun explainRestricted(): Dialog =
-        panel("Allow restricted settings", "Android limits apps that didn't come from the Play Store.\n\n1. Try to switch it on once in Accessibility settings.\n2. Come back and tap Open App info below.\n3. Tap ⋮ at the top right, then Allow restricted settings.\n4. Switch it on in Accessibility settings.") { dialog ->
-            addView(button("Open App info") {
-                dialog.dismiss()
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            }.top(20))
-            addView(button("Close", primary = false) { dialog.dismiss() }.top(8))
-        }
-
     private fun pickGoal() {
-        choose("Problems per day", "Start with 1. Go up once it feels easy.", listOf("1", "2", "3"), store.goal - 1) { i ->
+        choose("Problems per day", "Blocked apps open once you've solved this many. Anything extra still counts towards the list.", listOf("1", "2", "3", "4"), store.goal - 1) { i ->
             if (i + 1 < store.goal && !store.mayRelax()) cantRelax()
             else { store.goal = i + 1; changed() }
+        }
+    }
+
+    private fun pickList() {
+        val lists = ProblemList.entries
+        choose("Problem list", "Problems you've solved count on both, so you can switch without losing progress.", lists.map { it.title }, lists.indexOf(store.list)) { i ->
+            if (lists[i] == store.list) return@choose
+            store.list = lists[i]
+            changed()
+            check()
         }
     }
 
@@ -292,15 +287,6 @@ class MainActivity : Activity() {
             store.dayStartHour = hours[i]
             changed()
         }
-    }
-
-    private fun pickReminder() {
-        TimePickerDialog(this, { _, h, m ->
-            val t = h * 60 + m
-            if (t > Reminder.LATEST || t < store.dayStartHour * 60)
-                Toast.makeText(this, "Pick a time before 9 pm, while you still have energy.", Toast.LENGTH_LONG).show()
-            else { store.reminder = t; Reminder.schedule(this); render() }
-        }, store.reminder / 60, store.reminder % 60, false).show()
     }
 
     private fun changed() { ProgressWidget.refresh(this); render() }

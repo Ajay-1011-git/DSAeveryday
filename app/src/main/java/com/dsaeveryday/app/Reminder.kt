@@ -17,9 +17,9 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Fonts.load(this)
-        // Version 1.1 and older allowed any app to be chosen.
+        // An app chosen in an older version, or before an update, may count as essential now.
         val store = Store.get(this)
-        val allowed = store.blocked.filter { SocialApps.canLock(this, it) }.toSet()
+        val allowed = store.blocked.filter { Lockable.canLock(this, it) }.toSet()
         if (allowed != store.blocked) store.blocked = allowed
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(Reminder.CHANNEL, "Daily reminder", NotificationManager.IMPORTANCE_HIGH)
@@ -70,13 +70,14 @@ class ReminderReceiver : BroadcastReceiver() {
         val s = store.state()
         val rules = store.rules
         val left = store.problems.count { it.slug !in s.solved }
+        val today = rules.leftToday(s, Store.now())
         val next = rules.nextProblem(s)
         val open = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = android.app.Notification.Builder(ctx, Reminder.CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
-            .setColor(ctx.getColor(R.color.coral))
+            .setColor(ctx.getColor(R.color.sun))
             .setContentTitle(next?.let { "Today: ${it.title}" } ?: "Repeat one problem today")
-            .setContentText("$left of ${store.problems.size} problems left. Your apps unlock when it's solved.")
+            .setContentText("Solve $today to open your apps. $left of ${store.problems.size} still pending.")
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

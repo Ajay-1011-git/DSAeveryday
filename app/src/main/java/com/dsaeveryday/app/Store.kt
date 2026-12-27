@@ -5,16 +5,45 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
+/** The lists to choose from. A solved problem counts on every list it is part of. */
+enum class ProblemList(val title: String, val file: Int, val about: String) {
+    NEETCODE_150("NeetCode 150", R.raw.neetcode150, "The core interview patterns"),
+    NEETCODE_250("NeetCode 250", R.raw.neetcode250, "The same 150, plus 100 more to build up each pattern"),
+}
+
 /** Settings and progress, kept on the phone in SharedPreferences. */
 class Store private constructor(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("dsa", Context.MODE_PRIVATE)
 
-    val problems: List<Problem> by lazy {
-        ctx.resources.openRawResource(R.raw.neetcode150).bufferedReader().readLines().filter { it.isNotBlank() }.map {
+    private val loaded = mutableMapOf<ProblemList, List<Problem>>()
+    val problems: List<Problem> get() = problems(list)
+
+    @Synchronized
+    fun problems(of: ProblemList) = loaded.getOrPut(of) {
+        ctx.resources.openRawResource(of.file).bufferedReader().readLines().filter { it.isNotBlank() }.map {
             val f = it.split('\t')
             Problem(f[0], f[1], f[2], f[3], f[4], f[5] == "1")
         }
     }
+
+    var list: ProblemList
+        get() = ProblemList.entries.firstOrNull { it.name == prefs.getString("list", null) } ?: ProblemList.NEETCODE_150
+        set(v) {
+            if (v == list) return
+            prefs.edit().putString("list", v.name).apply()
+            // Look at recent solutions again, in case some of them are only on the new list.
+            update { it.copy(lastProcessed = 0) }
+        }
+
+    /** False only during the first walkthrough. Nothing is locked and everything can be changed until it ends. */
+    var setupDone: Boolean
+        // Anyone who set the app up before the walkthrough existed is already done.
+        get() = prefs.getBoolean("setupDone", false) || !prefs.contains("setupStep") && username.isNotEmpty()
+        set(v) = prefs.edit().putBoolean("setupDone", v).apply()
+    /** Where to continue if the walkthrough is left halfway. */
+    var setupStep: Int
+        get() = prefs.getInt("setupStep", 0)
+        set(v) = prefs.edit().putInt("setupStep", v).apply()
 
     var username: String
         get() = prefs.getString("username", "")!!
@@ -23,7 +52,7 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getStringSet("blocked", emptySet())!!.toSet()
         set(v) = prefs.edit().putStringSet("blocked", v).apply()
     var goal: Int
-        get() = prefs.getInt("goal", 1)
+        get() = prefs.getInt("goal", 3)
         set(v) = prefs.edit().putInt("goal", v).apply()
     var dayStartHour: Int
         get() = prefs.getInt("dayStart", 6)
@@ -36,6 +65,22 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getInt("reminder", 18 * 60)
         set(v) = prefs.edit().putInt("reminder", v).apply()
 
+    var style: Style
+        get() = Style.entries.firstOrNull { it.name == prefs.getString("style", null) } ?: Style.TILES
+        set(v) = prefs.edit().putString("style", v.name).apply()
+    var wallpaperOn: Boolean
+        get() = prefs.getBoolean("wallpaperOn", false)
+        set(v) = prefs.edit().putBoolean("wallpaperOn", v).apply()
+    /** The picture we last set, so a picture chosen by the owner is never overwritten. */
+    var wallpaperId: Int
+        get() = prefs.getInt("wallpaperId", 0)
+        set(v) = prefs.edit().putInt("wallpaperId", v).apply()
+    var wallpaperKey: String
+        get() = prefs.getString("wallpaperKey", "")!!
+        set(v) = prefs.edit().putString("wallpaperKey", v).apply()
+    var wallpaperChecked: Long
+        get() = prefs.getLong("wallpaperChecked", 0)
+        set(v) = prefs.edit().putLong("wallpaperChecked", v).apply()
     var askedNotifications: Boolean
         get() = prefs.getBoolean("askedNotifications", false)
         set(v) = prefs.edit().putBoolean("askedNotifications", v).apply()
@@ -43,7 +88,7 @@ class Store private constructor(private val ctx: Context) {
     val rules get() = Rules(problems, Config(goal, dayStartHour, hasPremium))
 
     /** Nothing is blocked until there is an account to check, so setup can never trap you. */
-    val ready get() = username.isNotEmpty()
+    val ready get() = username.isNotEmpty() && setupDone
 
     fun locked() = ready && rules.locked(state(), now())
 

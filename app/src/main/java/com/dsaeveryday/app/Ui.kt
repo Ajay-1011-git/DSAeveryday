@@ -1,8 +1,10 @@
 package com.dsaeveryday.app
 
+import android.Manifest
 import android.animation.AnimatorInflater
 import android.app.Activity
 import android.app.Dialog
+import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
@@ -15,6 +17,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -30,6 +33,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -203,8 +207,7 @@ fun Context.navBar(note: String?) = line(
     },
 ).apply {
     if (note != null) addView(text(note, 12f, R.color.mist, Face.MONO))
-    background = KeyDrawable(context, 0x99040506.toInt(), 10f, ring = 0x33FFFFFF)
-    setPadding(dp(14), dp(12), dp(14), dp(12))
+    setPadding(0, dp(12), 0, dp(12))
 }
 
 /** Back button and title for the screens below the main one. */
@@ -233,8 +236,8 @@ fun View.onInsets(apply: View.(left: Int, top: Int, right: Int, bottom: Int) -> 
     }
 }
 
-/** Scrolls [page], dimming what passes under the status icons and the navigation buttons. */
-fun Activity.scrolling(page: View): View {
+/** Lets [page] draw behind the status and navigation bars, on every Android version. */
+fun Activity.edgeToEdge(page: View): View {
     // Android 15 draws behind the system bars by itself. Older versions have to be asked.
     if (Build.VERSION.SDK_INT >= 30) {
         @Suppress("DEPRECATION")
@@ -247,6 +250,11 @@ fun Activity.scrolling(page: View): View {
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
     }
     if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+    return page
+}
+
+/** Scrolls [page], dimming what passes under the status icons and the navigation buttons. */
+fun Activity.scrolling(page: View): View {
     val shade = View(this).apply { setBackgroundColor(0xF7040506.toInt()); alpha = 0f }
     val scroll = ScrollView(this).apply {
         isFillViewport = true
@@ -256,13 +264,13 @@ fun Activity.scrolling(page: View): View {
         setOnScrollChangeListener { _, _, y, _, _ -> shade.alpha = (y / dp(24).toFloat()).coerceIn(0f, 1f) }
     }
     val floor = View(this).apply { setBackgroundColor(0xF7040506.toInt()) }
-    return FrameLayout(this).apply {
+    return edgeToEdge(FrameLayout(this).apply {
         addView(scroll)
         addView(shade, FrameLayout.LayoutParams(MATCH_PARENT, 0))
         addView(floor, FrameLayout.LayoutParams(MATCH_PARENT, 0, Gravity.BOTTOM))
         shade.onInsets { _, t, _, _ -> layoutParams = layoutParams.apply { height = t } }
         floor.onInsets { _, _, _, b -> layoutParams = layoutParams.apply { height = b } }
-    }
+    })
 }
 
 /** Our own dialog: a key-shaped panel at the bottom, within reach of a thumb. */
@@ -294,7 +302,7 @@ fun Activity.choose(title: String, body: String?, options: List<String>, current
 }
 
 fun Activity.cantRelax() {
-    panel("Solve today's problem first", "You can make the rules stricter any time. Making them easier only works once today is done.") { d ->
+    panel("Meet today's goal first", "You can make the rules stricter any time. Making them easier only works once today is done.") { d ->
         addView(button("OK") { d.dismiss() }.top(20))
     }
 }
@@ -305,3 +313,24 @@ fun clock(minutes: Int) = "%d:%02d %s".format((minutes / 60 + 11) % 12 + 1, minu
 
 fun Activity.openProblem(slug: String) =
     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://leetcode.com/problems/$slug/")))
+
+/** Accepts a whole profile link as well as the name alone. */
+fun username(typed: String) = typed.trim().trimEnd('/').substringAfterLast('/')
+
+/** Android's own question the first time, then the settings page once it no longer asks. */
+fun Activity.askNotifications(store: Store) {
+    if (Build.VERSION.SDK_INT < 33) return
+    if (store.askedNotifications && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
+        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+    else requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    store.askedNotifications = true
+}
+
+fun Activity.pickReminder(store: Store, done: () -> Unit) {
+    TimePickerDialog(this, { _, h, m ->
+        val t = h * 60 + m
+        if (t > Reminder.LATEST || t < store.dayStartHour * 60)
+            Toast.makeText(this, "Pick a time before 9 pm, while you still have energy.", Toast.LENGTH_LONG).show()
+        else { store.reminder = t; Reminder.schedule(this); done() }
+    }, store.reminder / 60, store.reminder % 60, false).show()
+}

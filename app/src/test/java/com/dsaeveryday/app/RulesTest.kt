@@ -120,6 +120,21 @@ class RulesTest {
         assertFalse(rules.canSkip(started.copy(solved = listOf("a", "c", "d", "e").associateWith { 1L })))
     }
 
+    @Test fun goalOfFourNeedsFourAndExtrasStillCount() {
+        val four = Rules(list, Config(goal = 4, zone = zone))
+        val slugs = list.filter { !it.premium }.map { it.slug }
+        var s = State(lastProcessed = 1)
+        slugs.take(3).forEachIndexed { i, slug -> s = four.apply(s, listOf(Submission(slug, slug, at(28, 9 + i))), at(28, 9 + i)) }
+        assertTrue(four.locked(s, at(28, 12)))
+        assertEquals(1, four.leftToday(s, at(28, 12)))
+        s = four.apply(s, listOf(Submission(slugs[3], slugs[3], at(28, 13))), at(28, 13))
+        assertFalse(four.locked(s, at(28, 13)))
+        s = four.apply(s, listOf(Submission(slugs[4], slugs[4], at(28, 14))), at(28, 14))
+        assertEquals(5, s.solved.size)
+        assertFalse(four.locked(s, at(28, 14)))
+        assertTrue(four.locked(s, at(29, 6)))
+    }
+
     @Test fun repeatsAreUnlimitedWhenNothingNewIsLeft() {
         var s = started.copy(solved = rules.available().associate { it.slug to 1L })
         for (d in 28..31) s = rules.apply(s, listOf(sub("a", at(d, 10))), at(d, 11))
@@ -146,5 +161,23 @@ class RulesTest {
     @Test fun raisingTheGoalAfterFinishingDoesNotRelockToday() {
         val s = rules.apply(started, listOf(sub("a", at(28, 10))), at(28, 11))
         assertFalse(Rules(list, Config(goal = 3, zone = zone)).locked(s, at(28, 12)))
+    }
+
+    @Test fun solvesFromAnotherListAreKeptForLater() {
+        val other = Rules(list + Problem("Cat", "z", "z", "z", "Easy", premium = false), Config(zone = zone))
+        val s = rules.apply(started, listOf(sub("z", at(27, 10))), at(28, 9))
+        assertEquals(0, s.credits.size)
+        assertTrue("z" in s.solved)
+        // After switching lists it is already ticked, and recent solutions are looked at again without earning yesterday's.
+        val after = other.apply(s.copy(lastProcessed = 0), listOf(sub("z", at(27, 10))), at(28, 9))
+        assertTrue(other.locked(after, at(28, 9)))
+        assertEquals("a", other.nextProblem(after)?.slug)
+    }
+
+    @Test fun switchingListsCountsTodaysSolveOnce() {
+        val s = rules.apply(started, listOf(sub("a", at(28, 10))), at(28, 11))
+        val again = rules.apply(s.copy(lastProcessed = 0), listOf(sub("a", at(28, 10))), at(28, 12))
+        assertEquals(1, again.credits.size)
+        assertFalse(rules.locked(again, at(28, 12)))
     }
 }

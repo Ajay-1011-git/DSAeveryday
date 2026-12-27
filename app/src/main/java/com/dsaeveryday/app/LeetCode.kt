@@ -80,7 +80,7 @@ object Sync {
         if (counted > 0) return "$counted counted today. ${rules.leftToday(s, now)} more to go."
         val latest = subs.filter { rules.day(it.time) == today }.maxByOrNull { it.time }
             ?: return "No accepted solution yet today."
-        return if (store.problems.none { it.slug == latest.slug }) "${latest.title} isn't in the NeetCode 150, so it doesn't count."
+        return if (store.problems.none { it.slug == latest.slug }) "${latest.title} isn't in the ${store.list.title}, so it doesn't count."
         else "You've solved ${latest.title} before, and this week's ${Rules.WEEKLY_REDOS} repeats are used."
     }
 }
