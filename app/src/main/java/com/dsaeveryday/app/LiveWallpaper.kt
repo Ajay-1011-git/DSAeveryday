@@ -64,16 +64,21 @@ class LiveWallpaper : WallpaperService() {
                 if (i.action == Intent.ACTION_SCREEN_OFF) arm()
                 else {
                     unlockedAt = SystemClock.elapsedRealtime()
-                    if (shown && armed) start()
+                    if (shown && armed) start("broadcast")
                 }
             }
         }
 
-        /** Not every brand announces that the lock screen is leaving, so it is also watched while it shows. */
+        private var checksLeft = 0
+
+        /**
+         * Android announces an unlock by itself. This only catches a phone that is slow to say so, right after the
+         * lock screen lights up, and then stops to save battery.
+         */
         private val watch = object : Runnable {
             override fun run() {
                 if (!shown || !armed) return
-                if (!keyguard.isKeyguardLocked) start() else pen.postDelayed(this, 32)
+                if (!keyguard.isKeyguardLocked) start("check") else if (--checksLeft > 0) pen.postDelayed(this, CHECK_MS)
             }
         }
 
@@ -113,10 +118,10 @@ class LiveWallpaper : WallpaperService() {
                 shown = visible
                 if (!visible) return@post
                 when {
-                    preview -> start(900)
+                    preview -> start("preview", 900)
                     keyguard.isKeyguardLocked -> arm()
                     // Unlocked a moment ago. If it opened into an app instead, coming home later stays still.
-                    armed && (unlockedAt == 0L || SystemClock.elapsedRealtime() - unlockedAt < 3000) -> start()
+                    armed && (unlockedAt == 0L || SystemClock.elapsedRealtime() - unlockedAt < 3000) -> start("shown")
                     else -> { armed = false; if (motion?.isRunning != true) t = 1f }
                 }
                 frame()
@@ -126,7 +131,7 @@ class LiveWallpaper : WallpaperService() {
 
         override fun onCommand(action: String?, x: Int, y: Int, z: Int, extras: Bundle?, resultRequested: Boolean): Bundle? {
             // Sent as the lock screen starts to leave, a moment before the unlock broadcast.
-            if (action == "android.wallpaper.keyguardgoingaway") pen.post { if (shown && armed) start() }
+            if (action == "android.wallpaper.keyguardgoingaway") pen.post { if (shown && armed) start("command") }
             return super.onCommand(action, x, y, z, extras, resultRequested)
         }
 
@@ -137,10 +142,12 @@ class LiveWallpaper : WallpaperService() {
             t = 0f
             frame()
             pen.removeCallbacks(watch)
-            pen.postDelayed(watch, 32)
+            checksLeft = CHECKS
+            if (shown) pen.postDelayed(watch, CHECK_MS)
         }
 
-        private fun start(delay: Long = 0) {
+        private fun start(why: String, delay: Long = 0) {
+            if (BuildConfig.DEBUG) Log.i("Pace", "started by $why, $checksLeft checks left")
             armed = false
             motion?.cancel()
             t = 0f
@@ -210,6 +217,12 @@ class LiveWallpaper : WallpaperService() {
             thread.quitSafely()
             super.onDestroy()
         }
+    }
+
+    private companion object {
+        /** Four times a second for five seconds. */
+        const val CHECK_MS = 250L
+        const val CHECKS = 20
     }
 
     /** Test builds only: how evenly the last movement ran. */
