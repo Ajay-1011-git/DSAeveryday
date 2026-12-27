@@ -29,13 +29,17 @@ android {
             // Strips unused code and resources: most of the size was Kotlin library code the app never calls.
             isMinifyEnabled = true
             isShrinkResources = true
+            vcsInfo.include = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             // Signed with this computer's debug key. Updates only install over a copy signed with the same key, so keep it.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
 
-    packaging { resources.excludes += listOf("kotlin/**", "META-INF/**", "DebugProbesKt.bin") }
+    // Only the Play Store reads this. Without it and the commit id, the same code always gives the same file.
+    dependenciesInfo { includeInApk = false }
+
+    packaging { resources.excludes += listOf("kotlin/**", "META-INF/**", "DebugProbesKt.bin", "kotlin-tooling-metadata.json") }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
