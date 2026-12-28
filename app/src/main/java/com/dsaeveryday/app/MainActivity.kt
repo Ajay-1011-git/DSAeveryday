@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (isFinishing) return
+        LockService.start(this)
         render()
         // Also once today is done, so extra problems show up and pack a trip straight away.
         if (store.ready) check()
@@ -109,8 +110,8 @@ class MainActivity : Activity() {
         val left = rules.leftToday(s, now)
         val off = rules.breakToday(s, now)
         when {
-            !BlockerService.isOn(this) -> {
-                headline("The app lock\nis off", "Your apps aren't blocked. The setup guide takes you to the switch.")
+            !LockService.isOn(this) -> {
+                headline("The app lock\nis off", "Your apps aren't blocked. The setup guide takes you to what's missing.")
                 box.addView(button("Turn it on") { startActivity(SetupActivity.lock(this)) }.top(24))
             }
             store.blocked.isEmpty() -> {

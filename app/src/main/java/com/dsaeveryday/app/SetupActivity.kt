@@ -101,14 +101,15 @@ class SetupActivity : Activity() {
     /** Back from a settings page: move on if it worked, otherwise show what is still needed. */
     override fun onResume() {
         super.onResume()
-        waitingForLock = false
+        waitingFor = null
+        LockService.start(this)
         val on = isOn(step)
         if (on && !wasOn && step in SWITCHES) { wasOn = true; show(0); picture.postDelayed({ if (!isDestroyed && isOn(step)) next() }, 900) }
         else if (step in SWITCHES || step == Step.LOOK || step == Step.READY) show(0)
     }
 
     private fun isOn(s: Step): Boolean = when (s) {
-        Step.LOCK -> BlockerService.isOn(this)
+        Step.LOCK -> LockService.isOn(this)
         Step.BATTERY -> getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         Step.REMINDER -> Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         else -> false
@@ -290,19 +291,24 @@ class SetupActivity : Activity() {
     }
 
     private fun LinearLayout.lock() {
-        if (wasOn) {
+        val need = Access.missing(context)
+        if (need == null) {
             headline("The lock is on", "It only sees which app is open, not what's in it.")
             main("Continue") { next() }
             return
         }
-        val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
-        val name = getString(R.string.service_label)
-        when (path) {
+        // What the phone calls it, so the page that opens looks expected.
+        val called = if (need == Access.SEE) "Usage access" else if (samsung) "Appear on top" else "Display over other apps"
+        val title = if (need == Access.SHOW) "Let the lock\nshow itself" else if (Build.VERSION.SDK_INT < 29) "Turn on\nthe app lock" else "One more\nswitch"
+        val app = getString(R.string.app_name)
+        // Once the first switch has worked, the second isn't held back either.
+        val held = need == Access.SHOW
+        when (if (held) path else Path.SWITCH) {
             // Android only offers the way out after the switch has been tried once.
             Path.TRY_ONCE -> {
-                headline("Turn on the app lock", "The switch looks greyed out at first, because this app came from a file. Tap it anyway, and your phone will offer a way to allow it.")
-                addView(steps(if (samsung) listOf("Tap Installed apps", "Tap the grey $name", "Close the message and come back") else listOf("Tap the grey $name", "Close the message and come back")).top(20))
-                main("Open the switch") { openLock(samsung, name) }
+                headline(title, "The switch looks greyed out at first, because this app came from a file. Tap it anyway, and your phone will offer a way to allow it.")
+                addView(steps(listOf("Tap the grey $app", "Close the message and come back")).top(20))
+                main("Open the switch") { openLock(need) }
                 other("Not now") { next() }
             }
             Path.APP_INFO -> {
@@ -312,27 +318,30 @@ class SetupActivity : Activity() {
                 other("Back to the switch") { path = Path.SWITCH; show(0) }
             }
             Path.SWITCH -> {
-                headline("Turn on the app lock", "Android will warn that it can watch your screen. This app only sees which app is open, not what's in it.")
-                addView(steps(if (samsung) listOf("Tap Installed apps", "Tap $name", "Switch it on and tap Allow") else listOf("Tap $name", "Switch it on and tap Allow")).top(20))
-                main("Open the switch") { openLock(samsung, name) }
-                if (Build.VERSION.SDK_INT >= 33 && (triedSwitch || fromFile())) other("The switch is greyed out") { path = Path.APP_INFO; show(0) }
+                headline(title, if (need == Access.SHOW) "Your phone calls this \"$called\". It's only used to open the lock screen when you open a blocked app."
+                    else "\"$called\" tells the app which app is open. It can't see what's on your screen.")
+                addView(steps(listOf("Find $app", "Switch it on")).top(20))
+                main("Open the switch") { openLock(need) }
+                if (held && Build.VERSION.SDK_INT >= 35 && (triedSwitch || fromFile())) other("The switch is greyed out") { path = Path.APP_INFO; show(0) }
                 other("Not now") { next() }
             }
         }
     }
 
+    private val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+
     /** What stands between the person and the switch. */
     private enum class Path { TRY_ONCE, APP_INFO, SWITCH }
 
     /**
-     * Android 13 and newer hold this switch back for apps installed from a file, until it's allowed in App info.
+     * Android 15 and newer hold these switches back for apps installed from a file, until it's allowed once in App info.
      * An app can't ask whether that has happened yet, so the guide remembers how far the person has come.
      */
     private var path = Path.SWITCH
         set(v) { field = v; store.lockPath = v.name }
     private var triedSwitch = false
 
-    private fun fromFile() = Build.VERSION.SDK_INT >= 33 && runCatching {
+    private fun fromFile() = Build.VERSION.SDK_INT >= 35 && runCatching {
         packageManager.getInstallSourceInfo(packageName).packageSource in
             setOf(PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE, PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
     }.getOrDefault(false)
@@ -351,12 +360,16 @@ class SetupActivity : Activity() {
         }
     }
 
-    private fun openLock(samsung: Boolean, name: String) {
-        waitingForLock = true
+    private fun openLock(need: Access) {
+        waitingFor = need
         if (path == Path.TRY_ONCE) path = Path.APP_INFO
         triedSwitch = true
-        open(BlockerService.settingsIntent(this).addFlags(APART))
-        Toast.makeText(this, if (samsung) "Installed apps, then $name" else "Tap $name", Toast.LENGTH_LONG).show()
+        // Started now, so it can notice the switch and bring the person back.
+        LockService.start(this)
+        val page = need.settings(this)
+        // A few phones only know the page without our name.
+        if (runCatching { startActivity(Intent(page).addFlags(APART)) }.isFailure) open(Intent(page.action).addFlags(APART))
+        Toast.makeText(this, "Find ${getString(R.string.app_name)} and switch it on", Toast.LENGTH_LONG).show()
     }
 
     private fun openAppInfo() {
@@ -440,8 +453,8 @@ class SetupActivity : Activity() {
 
         private const val STEP = "step"
         private val SWITCHES = setOf(Step.LOCK, Step.BATTERY, Step.REMINDER)
-        /** Set while the person is off turning on the lock, so the app can bring them straight back. */
-        @Volatile var waitingForLock = false
+        /** What the person is off turning on, so the app can bring them straight back. */
+        @Volatile var waitingFor: Access? = null
 
         /** Opens on the page for the app lock. */
         fun lock(ctx: Context): Intent = Intent(ctx, SetupActivity::class.java).putExtra(STEP, Step.LOCK.ordinal)

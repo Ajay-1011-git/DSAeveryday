@@ -25,6 +25,7 @@ class App : Application() {
             NotificationChannel(Reminder.CHANNEL, "Daily reminder", NotificationManager.IMPORTANCE_HIGH)
         )
         Reminder.schedule(this)
+        LockService.start(this)
     }
 }
 
@@ -87,5 +88,23 @@ class ReminderReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     // App.onCreate has already set the alarm by the time this runs.
-    override fun onReceive(ctx: Context, intent: Intent) = ProgressWidget.refresh(ctx)
+    override fun onReceive(ctx: Context, intent: Intent) {
+        ProgressWidget.refresh(ctx)
+        LockService.start(ctx)
+        // Up to version 2.0 the lock was an accessibility service, which has to be replaced by hand.
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && Store.get(ctx).ready && !LockService.isOn(ctx)) askForLock(ctx)
+    }
+
+    private fun askForLock(ctx: Context) {
+        val open = PendingIntent.getActivity(ctx, 3, SetupActivity.lock(ctx), PendingIntent.FLAG_IMMUTABLE)
+        val n = android.app.Notification.Builder(ctx, Reminder.CHANNEL)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setColor(ctx.getColor(R.color.sun))
+            .setContentTitle("Turn the app lock back on")
+            .setContentText("It no longer needs accessibility access.")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        ctx.getSystemService(NotificationManager::class.java).notify(3, n)
+    }
 }
