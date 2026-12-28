@@ -8,7 +8,7 @@ An Android app that keeps your social apps, and any others you choose, locked un
 
 **Updating:** open the same link on your phone, then open the downloaded file and tap **Update**. Everything you've solved, today's progress and your settings stay. Don't uninstall the old version first, because that erases them.
 
-**Coming from version 2.0 or older:** the app lock works differently now, so after updating, open the app and turn on its two switches. If Google Pay still blocks payments, restart the phone once.
+**Coming from version 2.0 or older:** the app lock works differently now, so after updating, open the app and turn on its two switches. Then restart the phone once, because Google Pay keeps blocking payments until you do. Later updates don't need this.
 
 ## Put it on your phone
 
