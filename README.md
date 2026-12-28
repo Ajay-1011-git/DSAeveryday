@@ -4,7 +4,11 @@ An Android app that keeps your social apps, and any others you choose, locked un
 
 ## Get the app
 
-[**DSA-Everyday.apk**](DSA-Everyday.apk) is always the latest version. It's about 0.2 MB and runs on Android 8 and newer.
+[**Download the latest version**](https://github.com/Ajay-1011-git/DSAeveryday/raw/main/DSA-Everyday.apk). It's about 0.2 MB and runs on Android 8 and newer.
+
+**Updating:** open the same link on your phone, then open the downloaded file and tap **Update**. Everything you've solved, today's progress and your settings stay. Don't uninstall the old version first, because that erases them.
+
+**Coming from version 2.0 or older:** the app lock works differently now, so after updating, open the app and turn on its two switches. If Google Pay still blocks payments, restart the phone once.
 
 ## Put it on your phone
 
@@ -24,11 +28,15 @@ You need a computer with [Android's platform tools](https://developer.android.co
 7. Open **See all problems**. Your 20 most recent accepted LeetCode solutions are already matched; tick any older ones yourself.
 8. Turn USB debugging off again.
 
-Installing over USB is the reliable way. The app needs accessibility access to see which app is open, and in some countries, including India, Google Play Protect may block apps like that when the file comes from a browser, a chat or a file manager. If it does install that way, Android greys out the **DSA Everyday app lock** switch at first. The setup guide walks you through it, or do it yourself:
+The app lock needs two switches, and the setup guide opens both: **Display over other apps** (Samsung: **Appear on top**), so the lock screen may open by itself, and **Usage access**, to see which app is open. It doesn't use accessibility, because payment apps such as Google Pay refuse to work while an app from outside the Play Store has it.
+
+On Android 15 and newer, both switches are greyed out at first if the app was installed from a downloaded file. The setup guide walks you through it, or do it yourself:
 
 1. Tap the greyed out switch once and close the message.
 2. Open **Settings > Apps > DSA Everyday**, tap **⋮** at the top right, then **Allow restricted settings**.
 3. Go back and turn the switch on.
+
+On Xiaomi, Redmi and POCO phones, also allow **Display pop-up windows while running in the background** under the app's **Other permissions**.
 
 If the lock stops working after a while, the phone's battery saver is probably closing it: open **Setup guide** and turn on **Keep it running**.
 
