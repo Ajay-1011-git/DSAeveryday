@@ -83,6 +83,7 @@ class LockActivity : Activity() {
         }
         setContentView(scrolling(page))
         check()
+        UpdateActivity.offer(this)
     }
 
     /** Laid out like a command window with today's problem as the selected line. */

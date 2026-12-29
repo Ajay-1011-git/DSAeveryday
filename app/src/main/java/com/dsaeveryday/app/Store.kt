@@ -95,6 +95,22 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("askedNotifications", false)
         set(v) = prefs.edit().putBoolean("askedNotifications", v).apply()
 
+    /** The newest version found, as written in latest.txt. */
+    var update: String?
+        get() = prefs.getString("update", null)
+        set(v) = prefs.edit().putString("update", v).apply()
+    var updateChecked: Long
+        get() = prefs.getLong("updateChecked", 0)
+        set(v) = prefs.edit().putLong("updateChecked", v).apply()
+    /** The day "later" was chosen. */
+    var updateLater: Long
+        get() = prefs.getLong("updateLater", 0)
+        set(v) = prefs.edit().putLong("updateLater", v).apply()
+    /** Set just before Android replaces the app, which may close it at any moment. */
+    var updating: Boolean
+        get() = prefs.getBoolean("updating", false)
+        set(v) { prefs.edit().putBoolean("updating", v).commit() }
+
     /** The anonymous online account, made only when someone starts using friends. */
     var account: Cloud.Account?
         get() = prefs.getString("cloudId", null)?.let { Cloud.Account(it, prefs.getString("cloudRefresh", "")!!) }

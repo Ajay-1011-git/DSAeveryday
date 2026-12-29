@@ -6,7 +6,11 @@ An Android app that keeps your social apps, and any others you choose, locked un
 
 [**Download the latest version**](https://github.com/Ajay-1011-git/DSAeveryday/raw/main/DSA-Everyday.apk). It's about 0.2 MB and runs on Android 8 and newer.
 
-**Updating:** open the same link on your phone, then open the downloaded file and tap **Update**. Everything you've solved, today's progress and your settings stay. Don't uninstall the old version first, because that erases them.
+**Updating:** from version 2.3 on, the app does it by itself. When a new version is out, it asks the next time you open the app or a blocked one. Tap **Update now**, and it's done in a few seconds. The first time, your phone asks you to allow DSA Everyday to install updates. **Later** asks again the next day.
+
+From version 2.2 or older, open the download link above once more, then open the file and tap **Update**.
+
+Everything you've solved, today's progress and your settings stay. Don't uninstall the old version first, because that erases them.
 
 **Coming from version 2.0 or older:** the app lock works differently now, so after updating, open the app and turn on its two switches. Then restart the phone once, because Google Pay keeps blocking payments until you do. Later updates don't need this.
 
@@ -89,7 +93,7 @@ The rules are in `app/src/main/java/com/dsaeveryday/app/Rules.kt`, with tests in
 JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleRelease
 ```
 
-This also refreshes `DSA-Everyday.apk`.
+This also refreshes `DSA-Everyday.apk` and `latest.txt`. To release a new version, raise `versionCode` and `versionName` and write `whatsNew` in `app/build.gradle.kts`, rebuild, and push both files together. Installed apps look every six hours, and whenever the app is opened.
 
 Friends need a free Firebase project. Without one the app still builds, only without friends. To use your own:
 

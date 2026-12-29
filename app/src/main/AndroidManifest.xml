@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
@@ -49,6 +51,9 @@
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".BreakActivity"
             android:screenOrientation="portrait" android:exported="false" />
+        <activity android:name=".UpdateActivity"
+            android:screenOrientation="portrait" android:exported="false" />
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
         <activity android:name=".FriendsActivity"
             android:screenOrientation="portrait" android:exported="false" />
         <activity android:name=".ProblemsActivity"

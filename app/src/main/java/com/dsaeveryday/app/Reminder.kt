@@ -94,6 +94,12 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         ProgressWidget.refresh(ctx)
         LockService.start(ctx)
+        val store = Store.get(ctx)
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && store.updating) {
+            store.updating = false
+            // Back to where the person was before the update. Phones that don't allow it just stay on the home screen.
+            runCatching { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
         // Up to version 2.0 the lock was an accessibility service, which has to be replaced by hand.
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && Store.get(ctx).ready && !LockService.isOn(ctx)) askForLock(ctx)
     }

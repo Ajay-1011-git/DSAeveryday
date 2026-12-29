@@ -110,6 +110,7 @@ class LockService : Service() {
         val now = SystemClock.elapsedRealtime()
         val store = Store.get(this)
         Friends.poll(this, now)
+        Update.poll(this)
         if (lockedCheckedAt == 0L || now - lockedCheckedAt >= SLOW_MS) { locked = store.locked(); lockedCheckedAt = now }
         if (locked) {
             readEvents()

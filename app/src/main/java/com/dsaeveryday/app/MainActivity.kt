@@ -54,6 +54,14 @@ class MainActivity : Activity() {
         render()
         // Also once today is done, so extra problems show up and pack a trip straight away.
         if (store.ready) check()
+        UpdateActivity.offer(this)
+        Update.looked = { runOnUiThread { if (Update.looked != null) UpdateActivity.offer(this) } }
+        Update.poll(this, 10 * 60_000L)
+    }
+
+    override fun onPause() {
+        Update.looked = null
+        super.onPause()
     }
 
     private fun render() {

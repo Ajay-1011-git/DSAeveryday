@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,6 +8,9 @@ plugins {
 // Which Firebase project friends use. See the README for making your own .env.
 val env = rootProject.file(".env").takeIf { it.exists() }?.readLines().orEmpty()
     .filter { "=" in it && !it.startsWith("#") }.associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
+
+// Shown on the page that offers this version to people who have an older one. One or two short sentences.
+val whatsNew = "The app now updates itself. It asks first, and you never need the download link again."
 
 android {
     namespace = "com.dsaeveryday.app"
@@ -18,6 +23,9 @@ android {
         versionCode = 18
         versionName = "2.2"
         buildConfigField("String", "LEETCODE_URL", "\"https://leetcode.com/graphql\"")
+        // Where the app looks for new versions: GitHub's file server, then its API for networks that can't reach that.
+        buildConfigField("String", "UPDATE_URL", "\"https://raw.githubusercontent.com/Ajay-1011-git/DSAeveryday/main/\"")
+        buildConfigField("String", "UPDATE_URL_2", "\"https://api.github.com/repos/Ajay-1011-git/DSAeveryday/contents/\"")
         // Both end up inside the app, which is normal: firebase/database.rules.json is what protects the data.
         buildConfigField("String", "FIREBASE_KEY", "\"${env["FIREBASE_KEY"] ?: ""}\"")
         buildConfigField("String", "FIREBASE_DB", "\"${env["FIREBASE_DB"] ?: ""}\"")
@@ -30,6 +38,10 @@ android {
     buildTypes {
         debug {
             // Lets tests point the app at a fake LeetCode: ./gradlew assembleDebug -PleetcodeUrl=http://10.0.2.2:8099/
+            // And at a folder with a newer version: -PupdateUrl=http://10.0.2.2:8097/
+            (project.findProperty("updateUrl") as String?)?.let {
+                buildConfigField("String", "UPDATE_URL", "\"$it\"")
+            }
             // And at a fake Firebase: -PfirebaseUrl=http://10.0.2.2:8098
             (project.findProperty("firebaseUrl") as String?)?.let {
                 for (f in listOf("DB", "ACCOUNTS", "TOKENS")) buildConfigField("String", "FIREBASE_$f", "\"$it\"")
@@ -61,11 +73,13 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
-// Keeps the one copy people download in step with the code.
+// Keeps the one copy people download in step with the code, and tells installed apps about it.
 tasks.matching { it.name == "assembleRelease" }.configureEach {
     doLast {
         layout.buildDirectory.file("outputs/apk/release/app-release.apk").get().asFile
             .copyTo(rootProject.file("DSA-Everyday.apk"), overwrite = true)
+        val sha = MessageDigest.getInstance("SHA-256").digest(rootProject.file("DSA-Everyday.apk").readBytes()).joinToString("") { "%02x".format(it) }
+        rootProject.file("latest.txt").writeText("${android.defaultConfig.versionCode}\n${android.defaultConfig.versionName}\n$sha\n$whatsNew\n")
     }
 }
 
