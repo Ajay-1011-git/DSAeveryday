@@ -95,12 +95,27 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getBoolean("askedNotifications", false)
         set(v) = prefs.edit().putBoolean("askedNotifications", v).apply()
 
+    /** The anonymous online account, made only when someone starts using friends. */
+    var account: Cloud.Account?
+        get() = prefs.getString("cloudId", null)?.let { Cloud.Account(it, prefs.getString("cloudRefresh", "")!!) }
+        set(v) = prefs.edit().putString("cloudId", v?.id).putString("cloudRefresh", v?.refresh).apply()
+    var friendName: String
+        get() = prefs.getString("friendName", "")!!
+        set(v) = prefs.edit().putString("friendName", v).apply()
+    /** Empty until someone starts using friends. */
+    var friendCode: String
+        get() = prefs.getString("friendCode", "")!!
+        set(v) = prefs.edit().putString("friendCode", v).apply()
+    val circle: Circle get() = Friends.read(prefs.getString("circle", null))
+    @Synchronized
+    fun changeCircle(change: (Circle) -> Circle) = prefs.edit().putString("circle", Friends.write(change(circle))).apply()
+
     val rules get() = Rules(problems, Config(goal, dayStartHour, hasPremium))
 
     /** Nothing is blocked until there is an account to check, so setup can never trap you. */
     val ready get() = username.isNotEmpty() && setupDone
 
-    /** A trip or sick day: no goal, no reminders. */
+    /** A trip or day off: no goal, no reminders. */
     fun onBreak() = rules.breakToday(state(), now()) != null
 
     fun locked() = ready && rules.locked(state(), now())

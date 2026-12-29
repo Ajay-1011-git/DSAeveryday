@@ -100,8 +100,8 @@ class BreaksTest {
         assertTrue(rules.cancelTrip(moved, at(5)).breaks.isEmpty())
     }
 
-    @Test fun `care starts at once and costs nothing`() {
-        val s = rules.takeCare(started, 3, at(4))
+    @Test fun `days off open the apps and cost nothing`() {
+        val s = rules.takeCare(started, day(4), 3)
         assertFalse(rules.locked(s, at(4)))
         assertFalse(rules.locked(s, at(6)))
         assertEquals(0, rules.leftToday(s, at(5)))
@@ -110,35 +110,50 @@ class BreaksTest {
     }
 
     @Test fun `the first day after care asks for one problem`() {
-        var s = rules.takeCare(started, 2, at(4))
+        var s = rules.takeCare(started, day(4), 2)
         assertEquals(1, rules.leftToday(s, at(6)))
         s = s.solve(1, 6)
         assertFalse(rules.locked(s, at(6)))
         assertEquals(3, rules.leftToday(s, at(7)))
     }
 
-    @Test fun `care can be extended again and again`() {
-        var s = rules.takeCare(started, 3, at(4))
-        s = rules.takeCare(s, 3, at(6))
-        assertEquals(day(9), s.breaks.single().to)
-        s = rules.takeCare(s, 5, at(6))
-        assertEquals(day(12), s.breaks.single().to)
-        s = rules.takeCare(s, 5, at(12))
-        assertEquals(day(17), s.breaks.single().to)
+    @Test fun `one request covers five days at most and counts once`() {
+        val s = rules.takeCare(started, day(4), 50)
+        assertEquals(day(8), s.breaks.single().to)
+        assertEquals(s, rules.takeCare(s, day(4), 50))
     }
 
-    @Test fun `care covers the days just missed and keeps the streak`() {
+    @Test fun `a request starts on the first day that still needs solving`() {
+        assertEquals(day(4), rules.careFrom(started, at(4)))
+        assertEquals(day(5), rules.careFrom(started.solve(3, 4), at(4)))
+        assertEquals(day(7), rules.careFrom(rules.takeCare(started, day(4), 3), at(5)))
+    }
+
+    @Test fun `more days can be asked for only near the end`() {
+        val s = rules.takeCare(started, day(4), 5)
+        assertFalse(rules.canAskCare(s, at(4)))
+        assertTrue(rules.canAskCare(s, at(7)))
+        assertTrue(rules.canAskCare(started, at(4)))
+    }
+
+    @Test fun `a late yes still saves the streak`() {
         val s = started.solve(3, 1).solve(3, 2)
         assertEquals(0, rules.streak(s, at(6)))
-        val cared = rules.takeCare(s, 3, at(6))
-        assertEquals(day(3), cared.breaks.single().from)
+        val cared = rules.takeCare(s, day(3), 3)
         assertEquals(2, rules.streak(cared, at(6)))
-        assertEquals(2, rules.streak(cared, at(9)))
-        assertEquals(3, rules.streak(cared.solve(1, 9), at(9)))
+        assertEquals(3, rules.streak(cared.solve(1, 6), at(6)))
     }
 
-    @Test fun `falling ill on a trip makes those days free`() {
-        val s = rules.takeCare(rules.planTrip(started, day(5), day(9), at(4)).solve(3, 4), 3, at(6))
+    @Test fun `a friend sees the days off of the last thirty`() {
+        assertEquals(0, rules.careTaken(started, at(4)))
+        val s = rules.takeCare(rules.takeCare(started, day(1), 3), day(20), 2)
+        assertEquals(5, rules.careTaken(s, at(20)))
+        // On the 31st, the 1st is more than 30 days ago.
+        assertEquals(4, rules.careTaken(s, at(31)))
+    }
+
+    @Test fun `days off on a trip are free`() {
+        val s = rules.takeCare(rules.planTrip(started, day(5), day(9), at(4)).solve(3, 4), day(6), 3)
         assertEquals(Away.CARE, rules.breakToday(s, at(7))!!.why)
         assertEquals(2, rules.owed(s))
         assertEquals(Away.TRIP, rules.breakToday(s, at(9))!!.why)
@@ -157,7 +172,7 @@ class BreaksTest {
     }
 
     @Test fun `problems solved on a break still count`() {
-        val s = rules.takeCare(started, 3, at(4)).solve(3, 5)
+        val s = rules.takeCare(started, day(4), 3).solve(3, 5)
         assertTrue(rules.doneToday(s, at(5)))
         assertEquals(1, rules.streak(s, at(6)))
     }

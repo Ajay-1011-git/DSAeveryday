@@ -49,6 +49,8 @@
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".BreakActivity"
             android:screenOrientation="portrait" android:exported="false" />
+        <activity android:name=".FriendsActivity"
+            android:screenOrientation="portrait" android:exported="false" />
         <activity android:name=".ProblemsActivity"
             android:screenOrientation="portrait" android:exported="false" />
         <activity android:name=".AppsActivity"

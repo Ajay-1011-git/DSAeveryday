@@ -42,7 +42,7 @@ enum class Away { TRIP, CARE }
 
 /**
  * Days without a goal, both ends included. A trip is planned ahead and costs one extra problem per day, solved before
- * or after it; [packed] counts those. Care is for illness, your own or someone else's, and costs nothing.
+ * or after it; [packed] counts those. Care is a few days off that a friend agreed to, and costs nothing.
  */
 data class Break(val from: LocalDate, val to: LocalDate, val why: Away, val packed: Int = 0) {
     operator fun contains(d: LocalDate) = d in from..to
@@ -69,7 +69,7 @@ data class State(
     val passUntil: Long = 0,
     /** Problems put off for later, oldest skip first. */
     val skipped: List<String> = emptyList(),
-    /** Trips and sick days, oldest first. Past ones stay, so the streak can step over them. */
+    /** Trips and days off, oldest first. Past ones stay, so the streak can step over them. */
     val breaks: List<Break> = emptyList(),
 )
 
@@ -163,9 +163,9 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
         if (passesLeft(s, now) == 0) s
         else s.copy(passes = s.passes + day(now), passUntil = now + PASS_MINUTES * 60)
 
-    // Trips and sick days
+    // Trips and days off
 
-    /** The break covering [d]. Care comes first, so falling ill on a trip is not held against anyone. */
+    /** The break covering [d]. Care comes first, so days off during a trip are free: falling ill there is not held against anyone. */
     fun breakOn(s: State, d: LocalDate) = s.breaks.filter { d in it }.maxByOrNull { it.why }
 
     fun breakToday(s: State, now: Long) = breakOn(s, day(now))
@@ -173,7 +173,7 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
     /** The latest trip: planned, under way, or over. */
     fun trip(s: State) = s.breaks.lastOrNull { it.why == Away.TRIP }
 
-    /** Extra problems the latest trip costs. Days spent ill are free. */
+    /** Extra problems the latest trip costs. Days a friend agreed to are free. */
     fun cost(s: State): Int {
         val t = trip(s) ?: return 0
         return (0 until t.days).count { i -> breakOn(s, t.from.plusDays(i.toLong()))?.why == Away.TRIP }
@@ -182,7 +182,7 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
     /** Extra problems the latest trip still needs. */
     fun owed(s: State) = (cost(s) - (trip(s)?.packed ?: 0)).coerceAtLeast(0)
 
-    /** What it takes to finish [d]: one more than usual while catching up, and a single one on the first day after illness. */
+    /** What it takes to finish [d]: one more than usual while catching up, and a single one on the first day after care. */
     fun goalFor(s: State, d: LocalDate): Int {
         val trip = trip(s)
         return when {
@@ -207,21 +207,27 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
         return s.copy(breaks = s.breaks - setOfNotNull(old) + new.copy(packed = minOf(old?.packed ?: 0, new.days)))
     }
 
-    /** Starts now or adds days to a running one. Nothing to earn, nothing to make up, and always allowed. */
-    fun takeCare(s: State, days: Int, now: Long): State {
-        val today = day(now)
-        val running = breakToday(s, now)?.takeIf { it.why == Away.CARE }
-        if (running != null) {
-            val to = minOf(running.to.plusDays(days.toLong()), today.plusDays(LONGEST_CARE - 1))
-            return s.copy(breaks = s.breaks.map { if (it == running) it.copy(to = maxOf(to, running.to)) else it })
-        }
-        // Nobody opens an app first when something happens, so the days just missed are covered too.
-        var from = today
-        repeat(CARE_LOOKS_BACK) {
-            val before = from.minusDays(1)
-            if (before !in s.doneDays && breakOn(s, before) == null) from = before
-        }
-        return s.copy(breaks = s.breaks + Break(from, today.plusDays(days - 1L), Away.CARE))
+    /** The first day a new request would cover: today, or the first one that isn't solved or already off. */
+    fun careFrom(s: State, now: Long): LocalDate {
+        var d = day(now)
+        while (d in s.doneDays || breakOn(s, d)?.why == Away.CARE) d = d.plusDays(1)
+        return d
+    }
+
+    /** More days can be asked for once the ones already agreed to are nearly over. */
+    fun canAskCare(s: State, now: Long) = careFrom(s, now) <= day(now).plusDays(2)
+
+    /** A friend said yes. Counts from the day it was asked for, so a late answer still saves the streak. Safe to call twice. */
+    fun takeCare(s: State, from: LocalDate, days: Int): State {
+        val new = Break(from, from.plusDays(days.coerceIn(1, LONGEST_CARE) - 1L), Away.CARE)
+        return if (new in s.breaks) s else s.copy(breaks = s.breaks + new)
+    }
+
+    /** Days off agreed to in the last 30 days, shown to the friend who decides. */
+    fun careTaken(s: State, now: Long): Int {
+        val since = day(now).minusDays(29)
+        return s.breaks.filter { it.why == Away.CARE }
+            .flatMap { b -> (0L until b.days).map(b.from::plusDays) }.distinct().count { it >= since }
     }
 
     /** Back early: today counts again, and a trip costs only the days that were used. */
@@ -268,8 +274,7 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
         /** Catching up never asks for more than this in a day. */
         const val MOST_A_DAY = 4
         const val LONGEST_TRIP = 14L
-        /** Care can be extended again and again, a week ahead at most each time. */
-        const val LONGEST_CARE = 7L
-        const val CARE_LOOKS_BACK = 3
+        /** The most days off one request can ask for. */
+        const val LONGEST_CARE = 5
     }
 }

@@ -65,13 +65,18 @@ class MainActivity : Activity() {
         val body = column().apply { setPadding(dp(16), dp(8), dp(16), insetBottom + dp(24)) }
         page.addView(body)
 
+        val waiting = store.circle.waiting
+        if (waiting > 0) body.addView(card(
+            text(if (waiting == 1) "A friend is waiting for your answer" else "$waiting requests from friends", 20f, face = Face.MEDIUM),
+            button("Answer") { startActivity(Intent(this, FriendsActivity::class.java)) }.top(16),
+        ))
         rules.nextProblem(s)?.let { p ->
             body.addView(card(
                 text(if (rules.doneToday(s, now) || rules.breakToday(s, now) != null) "Next problem" else "Today's problem", 14f, R.color.ash),
                 text(p.title, 24f, face = Face.MEDIUM).top(4),
                 badges(p).top(12),
                 button("Open on LeetCode", primary = false) { openProblem(p.slug) }.top(20),
-            ).apply {
+            ).top(if (waiting > 0) 12 else 0).apply {
                 if (rules.canSkip(s)) addView(button("Skip for now", primary = false) { store.update(rules::skip); changed() }.top(8))
                 val waiting = rules.skipped(s).size
                 if (waiting > 0) {
@@ -205,6 +210,7 @@ class MainActivity : Activity() {
             row("Problems per day", if (store.chosenGoal == store.goal) "${store.goal}" else "${store.goal}, then ${store.chosenGoal}") { pickGoal() },
             row("Apps lock again at", clock(store.dayStartHour * 60)) { pickDayStart() },
             row("Time off", timeOff()) { startActivity(Intent(this, BreakActivity::class.java)) },
+            row("Friends", store.circle.real.size.let { if (it == 0) "none yet" else "$it" }) { startActivity(Intent(this, FriendsActivity::class.java)) },
             row("Daily reminder", if (notify) clock(store.reminder) else "off") { if (notify) pickReminder(store, ::render) else askNotifications(store) },
             row("LeetCode username", store.username) { if (store.mayRelax()) askUsername() else cantRelax() },
             line(

@@ -59,8 +59,10 @@ object Sync {
         val store = Store.get(ctx)
         if (!store.ready) return "Add your LeetCode username first."
         val name = store.username
+        // A friend may have said yes meanwhile.
+        Friends.quietly(ctx)
         val message = when (val r = LeetCode.fetch(name)) {
-            Fetched.Failed -> "Couldn't reach LeetCode. Check your internet and try again."
+            Fetched.Failed -> if (store.onBreak()) null else "Couldn't reach LeetCode. Check your internet and try again."
             Fetched.NoSuchUser -> "LeetCode has no user called $name."
             is Fetched.Ok -> {
                 val now = Store.now()

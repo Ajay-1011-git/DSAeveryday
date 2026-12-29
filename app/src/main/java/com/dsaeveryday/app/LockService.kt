@@ -109,6 +109,7 @@ class LockService : Service() {
         if (Access.missing(this) != null) return if (SetupActivity.waitingFor != null) again(FAST_MS) else stopSelf()
         val now = SystemClock.elapsedRealtime()
         val store = Store.get(this)
+        Friends.poll(this, now)
         if (lockedCheckedAt == 0L || now - lockedCheckedAt >= SLOW_MS) { locked = store.locked(); lockedCheckedAt = now }
         if (locked) {
             readEvents()

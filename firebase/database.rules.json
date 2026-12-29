@@ -1,0 +1,46 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "codes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
+        ".validate": "$code.matches(/^[A-HJ-KM-NP-Z2-9]{8}$/)"
+      }
+    },
+    "box": {
+      "$me": {
+        ".read": "auth != null && auth.uid === $me",
+        "$them": {
+          ".write": "auth != null && $me !== $them && (auth.uid === $me || auth.uid === $them) && (!newData.exists() || (auth.uid === $me && !data.exists() && newData.child('state').val() === 'sent') || (auth.uid === $me && data.child('state').val() === 'got' && newData.child('state').val() === 'friends') || (auth.uid === $them && !data.exists() && newData.child('state').val() === 'got') || (auth.uid === $them && data.child('state').val() === 'sent' && newData.child('state').val() === 'friends'))",
+          ".validate": "newData.hasChildren(['name', 'state', 'since'])",
+          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24" },
+          "state": { ".validate": "newData.isString()" },
+          "since": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "asks": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".read": "auth != null && auth.uid === $from",
+          ".write": "auth != null && ((!newData.exists() && (auth.uid === $from || auth.uid === $to)) || (auth.uid === $from && !newData.child('answer').exists() && root.child('box').child($to).child($from).child('state').val() === 'friends'))",
+          ".validate": "newData.hasChildren(['name', 'days', 'from', 'taken', 'at'])",
+          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24" },
+          "days": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5" },
+          "from": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
+          "taken": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 40" },
+          "at": { ".validate": "newData.isNumber() && newData.val() <= now" },
+          "answer": {
+            ".write": "auth != null && auth.uid === $to && data.parent().child('days').exists() && !data.exists()",
+            ".validate": "newData.val() === 'yes' || newData.val() === 'no'"
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

@@ -24,6 +24,9 @@ class App : Application() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(Reminder.CHANNEL, "Daily reminder", NotificationManager.IMPORTANCE_HIGH)
         )
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(Friends.CHANNEL, "Friends", NotificationManager.IMPORTANCE_HIGH)
+        )
         Reminder.schedule(this)
         LockService.start(this)
     }

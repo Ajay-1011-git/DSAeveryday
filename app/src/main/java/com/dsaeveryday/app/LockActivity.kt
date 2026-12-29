@@ -69,11 +69,11 @@ class LockActivity : Activity() {
         whileLocked.addView(meta(if (passes == 0) "no passes left this week" else "$passes pass${if (passes == 1) "" else "es"} left this week").apply { gravity = Gravity.CENTER; setTextColor(getColor(R.color.mist)) }.top(16))
 
         // Quiet, so it isn't a tempting way out, but there on the day it's needed.
-        whileLocked.addView(text("Unwell, or caring for someone?", 14f, R.color.mist).apply {
+        whileLocked.addView(text("Need a few days off?", 14f, R.color.mist).apply {
             gravity = Gravity.CENTER
             minHeight = dp(48)
             paint.isUnderlineText = true
-            setOnClickListener { startActivity(Intent(context, BreakActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
+            setOnClickListener { startActivity(Intent(context, BreakActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)); finish() }
         }.top(4))
 
         page.onInsets { l, t, r, b ->
@@ -146,7 +146,7 @@ class LockActivity : Activity() {
     /** The background turns green for a moment before the app opens. */
     private fun celebrate() {
         headline.text = "Unlocked"
-        subline.text = "Solved. Your apps are open for today."
+        subline.text = if (Store.get(this).onBreak()) "Your apps are open. Nothing to solve today." else "Solved. Your apps are open for today."
         // Invisible, not gone, so the headline stays put. Nothing left to tap, so no pass is wasted.
         whileLocked.visibility = View.INVISIBLE
         art?.animateTo(1f, 500)

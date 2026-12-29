@@ -13,7 +13,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Time off: a trip that is planned and packed for, or sick days that ask nothing. */
+/** Time off: a trip that is planned and packed for, or days off that a friend agrees to. */
 class BreakActivity : Activity() {
     private lateinit var store: Store
     private lateinit var page: LinearLayout
@@ -29,6 +29,7 @@ class BreakActivity : Activity() {
     override fun onResume() {
         super.onResume()
         render()
+        if (store.friendCode.isNotEmpty()) online({ Friends.quietly(this) }) { if (!working) render() }
     }
 
     private fun render() {
@@ -38,7 +39,7 @@ class BreakActivity : Activity() {
         page.removeAllViews()
         page.addView(titleBar("Time off"))
         page.addView(care(s, rules, now).top(20))
-        // Nobody plans a trip on a sick day, but one already planned stays in view.
+        // Nobody plans a trip on a day off, but one already planned stays in view.
         if (rules.breakToday(s, now)?.why != Away.CARE || (rules.trip(s)?.to ?: LocalDate.MIN) >= rules.day(now)) page.addView(trip(s, rules, now).top(12))
         page.addView(text("Your streak waits for you either way. Each day starts at ${clock(store.dayStartHour * 60)}.", 14f, R.color.ash).top(16))
     }
@@ -51,28 +52,68 @@ class BreakActivity : Activity() {
 
     private fun care(s: State, rules: Rules, now: Long): View {
         val on = rules.breakToday(s, now)?.takeIf { it.why == Away.CARE }
+        val c = store.circle
+        c.mine?.let { ask ->
+            val dates = if (ask.days == 1) ask.from.short() else "${ask.from.short()} to ${ask.to.short()}"
+            return card(
+                text("Waiting for ${ask.name}", 20f, face = Face.MEDIUM),
+                text("You asked for $dates. ${if (on != null) "Your days off go on until ${on.to.plusDays(1).short()}." else "Until they say yes, the day counts as usual."} A late yes still covers it and saves your streak.", 15f, R.color.ash).top(8),
+                button("Message ${ask.name}") { Friends.nudge(this, ask) }.top(20),
+                button("Take back request", primary = false) { go { Friends.cancel(this) } }.top(8),
+            )
+        }
         if (on == null) return card(
-            text("Unwell, or caring for someone", 20f, face = Face.MEDIUM),
-            text("Your apps open right away and reminders stop. There's nothing to earn first and nothing to make up. The first day back asks for one problem.", 15f, R.color.ash).top(8),
-            button("Start now", primary = false) { careDays() }.top(20),
-        )
+            text("Need a few days off?", 20f, face = Face.MEDIUM),
+            text("Ask a friend. If they say yes, your apps open, reminders stop and there's nothing to make up. The first day back asks for one problem.", 15f, R.color.ash).top(8),
+        ).apply { askButton(c, rules, now) }
         return card(
             text("Take care", 20f, face = Face.MEDIUM),
             text("Nothing to solve until ${on.to.plusDays(1).short()}. That day asks for one problem.", 15f, R.color.ash).top(8),
-            button("Add 3 days", primary = false) { change { rules.takeCare(it, 3, Store.now()) } }.apply {
-                // A week ahead is the most at once; it opens up again as the days pass.
-                if (on.to >= rules.day(now).plusDays(Rules.LONGEST_CARE - 1)) visibility = View.GONE
-            }.top(20),
-            button("I'm ready again", primary = false) { change { rules.endBreak(it, Store.now()) } }.top(8),
-        )
-    }
-
-    private fun careDays() {
-        val days = listOf(1, 3, 5)
-        choose("How long for now?", "You can add days or come back early at any time.", listOf("Just today", "3 days", "5 days"), 1) { i ->
-            change { store.rules.takeCare(it, days[i], Store.now()) }
+        ).apply {
+            if (rules.canAskCare(s, now)) askButton(c, rules, now, more = true)
+            addView(button("I'm ready again", primary = false) { change { rules.endBreak(it, Store.now()) } }.top(if (childCount == 2) 20 else 8))
         }
     }
+
+    /** The way to ask, or what is missing first. */
+    private fun LinearLayout.askButton(c: Circle, rules: Rules, now: Long, more: Boolean = false) {
+        val today = rules.day(now)
+        val able = c.askable(today) { rules.day(it / 1000) }
+        val friends = { startActivity(Intent(this@BreakActivity, FriendsActivity::class.java)) }
+        val refused = c.friends.firstOrNull { it.id == c.refusedBy }?.takeIf { c.refusedOn == today }
+        if (c.refusedOn == today) addView(text(if (refused == null) "A friend said no today. You can ask someone else tomorrow."
+            else "${refused.name} said no today. You can explain and ask them again, or ask someone else tomorrow.", 15f, R.color.ash).top(8))
+        when {
+            able.isNotEmpty() -> addView(button(if (more) "Ask for more days" else "Ask a friend", primary = false) { pickFriend(able) }.top(20))
+            c.refusedOn == today -> {}
+            c.real.isNotEmpty() -> {
+                addView(text("New friends can approve from tomorrow.", 15f, R.color.ash).top(8))
+                addView(button("See friends", primary = false) { friends() }.top(20))
+            }
+            else -> addView(button("Add a friend", primary = false) { friends() }.top(20))
+        }
+    }
+
+    private fun pickFriend(able: List<Friend>) {
+        if (able.size == 1) return pickDays(able[0])
+        choose("Who do you want to ask?", null, able.map { it.name }, -1) { i -> pickDays(able[i]) }
+    }
+
+    private fun pickDays(friend: Friend) {
+        val days = listOf(1, 3, 5)
+        val from = store.rules.careFrom(store.state(), Store.now())
+        choose("How many days?", "They start on ${from.short()}. ${friend.name} also sees how many days off you've had in the last 30.", days.map(::dayCount), -1) { i ->
+            go { Friends.ask(this, friend, days[i]) }
+        }
+    }
+
+    private fun go(work: () -> Unit) {
+        if (working) return
+        working = true
+        page.alpha = 0.5f
+        online(work) { working = false; page.alpha = 1f; render() }
+    }
+    private var working = false
 
     private fun trip(s: State, rules: Rules, now: Long): View {
         val t = rules.trip(s)

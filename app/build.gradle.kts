@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Which Firebase project friends use. See the README for making your own .env.
+val env = rootProject.file(".env").takeIf { it.exists() }?.readLines().orEmpty()
+    .filter { "=" in it && !it.startsWith("#") }.associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
+
 android {
     namespace = "com.dsaeveryday.app"
     compileSdk = 35
@@ -14,6 +18,11 @@ android {
         versionCode = 17
         versionName = "2.1"
         buildConfigField("String", "LEETCODE_URL", "\"https://leetcode.com/graphql\"")
+        // Both end up inside the app, which is normal: firebase/database.rules.json is what protects the data.
+        buildConfigField("String", "FIREBASE_KEY", "\"${env["FIREBASE_KEY"] ?: ""}\"")
+        buildConfigField("String", "FIREBASE_DB", "\"${env["FIREBASE_DB"] ?: ""}\"")
+        buildConfigField("String", "FIREBASE_ACCOUNTS", "\"https://identitytoolkit.googleapis.com/v1\"")
+        buildConfigField("String", "FIREBASE_TOKENS", "\"https://securetoken.googleapis.com/v1\"")
     }
 
     buildFeatures { buildConfig = true }
@@ -21,6 +30,10 @@ android {
     buildTypes {
         debug {
             // Lets tests point the app at a fake LeetCode: ./gradlew assembleDebug -PleetcodeUrl=http://10.0.2.2:8099/
+            // And at a fake Firebase: -PfirebaseUrl=http://10.0.2.2:8098
+            (project.findProperty("firebaseUrl") as String?)?.let {
+                for (f in listOf("DB", "ACCOUNTS", "TOKENS")) buildConfigField("String", "FIREBASE_$f", "\"$it\"")
+            }
             (project.findProperty("leetcodeUrl") as String?)?.let {
                 buildConfigField("String", "LEETCODE_URL", "\"$it\"")
             }
