@@ -15,8 +15,8 @@ android {
         applicationId = "com.dsaeveryday.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "2.1"
+        versionCode = 18
+        versionName = "2.2"
         buildConfigField("String", "LEETCODE_URL", "\"https://leetcode.com/graphql\"")
         // Both end up inside the app, which is normal: firebase/database.rules.json is what protects the data.
         buildConfigField("String", "FIREBASE_KEY", "\"${env["FIREBASE_KEY"] ?: ""}\"")
