@@ -20,8 +20,8 @@ android {
         applicationId = "com.dsaeveryday.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "2.2"
+        versionCode = 19
+        versionName = "2.3"
         buildConfigField("String", "LEETCODE_URL", "\"https://leetcode.com/graphql\"")
         // Where the app looks for new versions: GitHub's file server, then its API for networks that can't reach that.
         buildConfigField("String", "UPDATE_URL", "\"https://raw.githubusercontent.com/Ajay-1011-git/DSAeveryday/main/\"")

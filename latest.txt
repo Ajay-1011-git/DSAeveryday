@@ -1,0 +1,4 @@
+19
+2.3
+a3277188b745f2ee4dced2fb11b7e8337d66596f9626f229a86ce404b9355516
+The app now updates itself. It asks first, and you never need the download link again.
