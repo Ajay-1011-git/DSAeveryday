@@ -75,7 +75,7 @@ class MainActivity : Activity() {
 
         val waiting = store.circle.waiting
         if (waiting > 0) body.addView(card(
-            text(if (waiting == 1) "A friend is waiting for your answer" else "$waiting requests from friends", 20f, face = Face.MEDIUM),
+            text(if (waiting == 1) "${store.circle.run { (asks.map { it.name } + requests.map { it.name })[0] }} is waiting for your answer" else "$waiting requests are waiting for your answer", 20f, face = Face.MEDIUM),
             button("Answer") { startActivity(Intent(this, FriendsActivity::class.java)) }.top(16),
         ))
         rules.nextProblem(s)?.let { p ->
@@ -218,7 +218,7 @@ class MainActivity : Activity() {
             row("Problems per day", if (store.chosenGoal == store.goal) "${store.goal}" else "${store.goal}, then ${store.chosenGoal}") { pickGoal() },
             row("Apps lock again at", clock(store.dayStartHour * 60)) { pickDayStart() },
             row("Time off", timeOff()) { startActivity(Intent(this, BreakActivity::class.java)) },
-            row("Friends", store.circle.real.size.let { if (it == 0) "none yet" else "$it" }) { startActivity(Intent(this, FriendsActivity::class.java)) },
+            row("Partner", store.circle.run { partner?.name ?: if (mustChoose) "choose one" else "none yet" }) { startActivity(Intent(this, FriendsActivity::class.java)) },
             row("Daily reminder", if (notify) clock(store.reminder) else "off") { if (notify) pickReminder(store, ::render) else askNotifications(store) },
             row("LeetCode username", store.username) { if (store.mayRelax()) askUsername() else cantRelax() },
             line(

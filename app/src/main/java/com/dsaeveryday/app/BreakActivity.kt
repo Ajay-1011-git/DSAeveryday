@@ -13,7 +13,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** Time off: a trip that is planned and packed for, or days off that a friend agrees to. */
+/** Time off: a trip that is planned and packed for, or days off that a partner agrees to. */
 class BreakActivity : Activity() {
     private lateinit var store: Store
     private lateinit var page: LinearLayout
@@ -66,7 +66,7 @@ class BreakActivity : Activity() {
         }
         if (on == null) return card(
             text("Need a few days off?", 20f, face = Face.MEDIUM),
-            text("Ask a friend. If they say yes, your apps open, reminders stop and there's nothing to make up. The first day back asks for one problem.", 15f, R.color.ash).top(8),
+            text("Your partner decides. If they say yes, your apps open, reminders stop and there's nothing to make up. The first day back asks for one problem.", 15f, R.color.ash).top(8),
         ).apply { askButton(c, rules, now) }
         return card(
             text("Take care", 20f, face = Face.MEDIUM),
@@ -80,25 +80,17 @@ class BreakActivity : Activity() {
     /** The way to ask, or what is missing first. */
     private fun LinearLayout.askButton(c: Circle, rules: Rules, now: Long, more: Boolean = false) {
         val today = rules.day(now)
-        val able = c.askable(today) { rules.day(it / 1000) }
-        val friends = { startActivity(Intent(this@BreakActivity, FriendsActivity::class.java)) }
-        val refused = c.friends.firstOrNull { it.id == c.refusedBy }?.takeIf { c.refusedOn == today }
-        if (c.refusedOn == today) addView(text(if (refused == null) "A friend said no today. You can ask someone else tomorrow."
-            else "${refused.name} said no today. You can explain and ask them again, or ask someone else tomorrow.", 15f, R.color.ash).top(8))
+        val able = c.askable(today, store.firstPartner) { rules.day(it / 1000) }
+        fun page(label: String) = addView(button(label, primary = false) { startActivity(Intent(this@BreakActivity, FriendsActivity::class.java)) }.top(20))
+        fun note(s: String) = addView(text(s, 15f, R.color.ash).top(8))
+        if (c.refusedOn == today) note(if (able == null) "Someone said no today, so a new partner can't approve until tomorrow."
+            else "${able.name} said no today. You can explain and ask them again.")
         when {
-            able.isNotEmpty() -> addView(button(if (more) "Ask for more days" else "Ask a friend", primary = false) { pickFriend(able) }.top(20))
-            c.refusedOn == today -> {}
-            c.real.isNotEmpty() -> {
-                addView(text("New friends can approve from tomorrow.", 15f, R.color.ash).top(8))
-                addView(button("See friends", primary = false) { friends() }.top(20))
-            }
-            else -> addView(button("Add a friend", primary = false) { friends() }.top(20))
+            able != null -> addView(button(if (more) "Ask ${able.name} for more days" else "Ask ${able.name}", primary = false) { pickDays(able) }.top(20))
+            c.mustChoose -> page("Choose your partner")
+            c.partner != null -> { if (c.refusedOn != today) note("${c.partner!!.name} can approve from tomorrow."); page("See partner") }
+            else -> page("Add a partner")
         }
-    }
-
-    private fun pickFriend(able: List<Friend>) {
-        if (able.size == 1) return pickDays(able[0])
-        choose("Who do you want to ask?", null, able.map { it.name }, -1) { i -> pickDays(able[i]) }
     }
 
     private fun pickDays(friend: Friend) {

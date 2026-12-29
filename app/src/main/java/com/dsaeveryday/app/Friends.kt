@@ -23,7 +23,7 @@ data class Ask(val id: String, val name: String, val days: Int, val from: LocalD
     val to: LocalDate get() = from.plusDays(days - 1L)
 }
 
-/** Everything about friends that this phone knows. */
+/** Everything about the partner, and requests to become one, that this phone knows. */
 data class Circle(
     val friends: List<Friend> = emptyList(),
     /** Waiting for an answer from you. */
@@ -36,31 +36,38 @@ data class Circle(
 ) {
     val real get() = friends.filter { it.bond == Bond.FRIENDS }
     val requests get() = friends.filter { it.bond == Bond.GOT }
+    /** Each person has one. Null as well while an older version has left several to choose from. */
+    val partner get() = real.singleOrNull()
+    val mustChoose get() = real.size > 1
+    /** Your own request to become partners, until they accept. */
+    val sent get() = friends.firstOrNull { it.bond == Bond.SENT }
     /** Things only you can answer. */
     val waiting get() = asks.size + requests.size
 
     /**
-     * Who may be asked today. A new friend can't approve until the next day, so nobody is added just to say yes, and
-     * after a no only the same friend can change it that day, so nobody goes round until someone agrees.
+     * The partner, if they may be asked today. Your [first] one can approve at once. A later one can't until the next
+     * day, so nobody switches just to hear a yes, and after a no only the same partner can change it that day.
      */
-    fun askable(today: LocalDate, dayOf: (Long) -> LocalDate) =
-        real.filter { dayOf(it.since) < today && (refusedOn != today || it.id == refusedBy) }
+    fun askable(today: LocalDate, first: String?, dayOf: (Long) -> LocalDate) =
+        partner?.takeIf { (it.id == first || dayOf(it.since) < today) && (refusedOn != today || it.id == refusedBy) }
 
     /** What to tell about when [new] replaces this. */
     fun news(new: Circle): List<News> =
         new.asks.filter { a -> asks.none { it.id == a.id && it.from == a.from && it.days == a.days } }.map(News::Wants) +
             new.requests.filter { r -> friends.none { it.id == r.id } }.map { News.Knocks(it.name) } +
-            new.real.filter { r -> friends.any { it.id == r.id && it.bond == Bond.SENT } }.map { News.Accepted(it.name) }
+            new.real.filter { r -> friends.any { it.id == r.id && it.bond == Bond.SENT } }.map { News.Accepted(it.name) } +
+            real.filter { r -> new.friends.none { it.id == r.id } }.map { News.Left(it.name) }
 }
 
 sealed interface News {
     data class Wants(val ask: Ask) : News
     data class Knocks(val name: String) : News
     data class Accepted(val name: String) : News
+    data class Left(val name: String) : News
     data class Answered(val ask: Ask, val yes: Boolean) : News
 }
 
-/** Friends who approve each other's days off. */
+/** Partners approve each other's days off. The code and the database call them friends, as version 2.2 did. */
 object Friends {
     const val CHANNEL = "friends"
     const val LONGEST_NAME = 24
@@ -91,6 +98,8 @@ object Friends {
             }
             store.friendName = name
             store.friendCode = code
+            triedName = false
+            publishName(store, me)
             return
         }
     }
@@ -102,6 +111,7 @@ object Friends {
         val me = store.account ?: return
         sync(ctx)
         val c = store.circle
+        runCatching { Cloud.put(me, "names/${me.id}", "null") }
         Cloud.change(me, mapOf("codes/${store.friendCode}" to null) + c.friends.flatMap { gone(me, it.id) })
         Cloud.delete(me)
         forget(store)
@@ -110,6 +120,7 @@ object Friends {
     private fun forget(store: Store) {
         store.account = null
         store.friendCode = ""
+        store.namePublished = false
         store.changeCircle { Circle() }
     }
 
@@ -119,44 +130,66 @@ object Friends {
         val store = Store.get(ctx)
         val me = store.account ?: return
         val code = cleanCode(typed)
-        if (code.length != 8) throw Problem("A friend code has 8 letters and numbers.")
-        if (code == store.friendCode) throw Problem("That's your own code. Enter your friend's.")
+        if (code.length != 8) throw Problem("A partner code has 8 letters and numbers.")
+        if (code == store.friendCode) throw Problem("That's your own code. Enter your partner's.")
         val them = Cloud.get(me, "codes/$code").trim('"')
-        if (them == "null") throw Problem("Nobody has the code ${showCode(code)}. Check it with your friend.")
+        if (them == "null") throw Problem("Nobody has the code ${showCode(code)}. Check it with them.")
         sync(ctx)
-        when (store.circle.friends.firstOrNull { it.id == them }?.bond) {
-            Bond.FRIENDS -> throw Problem("You're already friends.")
-            Bond.SENT -> throw Problem("You've already asked. They still have to accept.")
-            Bond.GOT -> return accept(ctx, them)
-            null -> {}
-        }
-        Cloud.change(me, mapOf("box/${me.id}/$them" to box(showCode(code), "sent"), "box/$them/${me.id}" to box(store.friendName, "got")))
+        val c = store.circle
+        c.real.firstOrNull()?.let { throw Problem("${it.name} is your partner. Each person can have one.") }
+        if (c.requests.any { it.id == them }) return accept(ctx, them)
+        c.sent?.let { throw Problem("You've already asked ${it.name}. Take that back first.") }
+        // Missing for someone who hasn't updated yet. The code does until they accept.
+        val name = runCatching { JSONArray("[" + Cloud.get(me, "names/$them") + "]").optString(0) }.getOrNull()
+            ?.takeIf { it.isNotEmpty() && it != "null" } ?: showCode(code)
+        Cloud.change(me, mapOf("box/${me.id}/$them" to box(name, "sent"), "box/$them/${me.id}" to box(store.friendName, "got")))
         sync(ctx)
     }
 
     fun accept(ctx: Context, id: String) {
         val store = Store.get(ctx)
         val me = store.account ?: return
-        val name = store.circle.friends.firstOrNull { it.id == id }?.name ?: return
-        Cloud.change(me, mapOf("box/${me.id}/$id" to box(name, "friends"), "box/$id/${me.id}" to box(store.friendName, "friends")))
+        sync(ctx)
+        val c = store.circle
+        c.real.firstOrNull()?.let { throw Problem("${it.name} is your partner. Each person can have one.") }
+        val name = c.requests.firstOrNull { it.id == id }?.name ?: throw Problem("They've taken this request back.")
+        // Everyone else who asked, or was asked, is let go at the same moment.
+        val others = c.friends.filter { it.id != id }
+        Cloud.change(me, others.flatMap { gone(me, it.id) }.toMap() + mapOf("box/${me.id}/$id" to box(name, "friends"), "box/$id/${me.id}" to box(store.friendName, "friends")))
         settled(ctx, name)
+        others.forEach { settled(ctx, it.name) }
         sync(ctx)
     }
 
     /** A request answered in the app needs no notification any more. */
     private fun settled(ctx: Context, name: String) = ctx.getSystemService(NotificationManager::class.java).cancel(knock(name), OTHER)
-    private fun knock(name: String) = "$name wants to be your friend"
+    private fun knock(name: String) = "$name wants to be your partner"
 
     private fun box(name: String, state: String) = JSONObject().put("name", name).put("state", state).put("since", NOW)
 
-    /** Ends a friendship, or turns down or takes back a request. */
-    fun remove(ctx: Context, id: String) {
+    /** Ends a partnership, or turns down or takes back a request. */
+    fun remove(ctx: Context, id: String) = remove(ctx, listOf(id))
+
+    /** Keeps one of several friends that an older version allowed. */
+    fun choose(ctx: Context, id: String) = remove(ctx, Store.get(ctx).circle.real.map { it.id } - id)
+
+    private fun remove(ctx: Context, ids: List<String>) {
         val store = Store.get(ctx)
         val me = store.account ?: return
-        Cloud.change(me, gone(me, id).toMap())
-        store.circle.friends.firstOrNull { it.id == id }?.let { settled(ctx, it.name) }
+        Cloud.change(me, ids.flatMap { gone(me, it) }.toMap())
+        store.circle.friends.filter { it.id in ids }.forEach { settled(ctx, it.name) }
+        // Before the sync, so it isn't reported as news.
+        store.changeCircle { c -> c.copy(friends = c.friends.filter { it.id !in ids }) }
         sync(ctx)
     }
+
+    /** Lets whoever has your code see who they're asking. Refused until the project's newest rules are published. */
+    private fun publishName(store: Store, me: Cloud.Account) {
+        if (store.namePublished || triedName) return
+        triedName = true
+        runCatching { Cloud.put(me, "names/${me.id}", JSONObject.quote(store.friendName)) }.onSuccess { store.namePublished = true }
+    }
+    private var triedName = false
 
     private fun gone(me: Cloud.Account, id: String) =
         listOf("box/${me.id}/$id", "box/$id/${me.id}", "asks/${me.id}/$id", "asks/$id/${me.id}").map { it to null }
@@ -173,6 +206,7 @@ object Friends {
         Cloud.put(me, "asks/${friend.id}/${me.id}", JSONObject().put("name", store.friendName).put("days", days)
             .put("from", ask.from.toString()).put("taken", ask.taken).put("at", NOW).toString())
         store.changeCircle { it.copy(mine = ask) }
+        ctx.getSystemService(NotificationManager::class.java).cancel("ended", OTHER)
     }
 
     fun cancel(ctx: Context) {
@@ -220,6 +254,7 @@ object Friends {
         val store = Store.get(ctx)
         if (!Cloud.on || store.friendCode.isEmpty()) return
         val me = store.account ?: return
+        publishName(store, me)
         val old = store.circle
         val friends: List<Friend>
         val asks: List<Ask>
@@ -250,6 +285,7 @@ object Friends {
                 if (reply != "gone") news += News.Answered(mine, reply == "yes")
             }
         }
+        if (store.firstPartner == null) fresh.partner?.let { store.firstPartner = it.id }
         // Saved before it is cleared online, so an answer can't get lost in between.
         store.changeCircle { if (it.mine == mine) fresh else fresh.copy(mine = it.mine) }
         if (mine != null && fresh.mine == null) runCatching { Cloud.put(me, "asks/${mine.id}/${me.id}", "null") }
@@ -270,15 +306,25 @@ object Friends {
     private fun tell(ctx: Context, n: News) {
         val (title, body) = when (n) {
             is News.Wants -> "${n.ask.name} asks for ${dayCount(n.ask.days)} off" to "Tap to say yes or no."
-            is News.Knocks -> knock(n.name) to "Friends approve each other's days off."
-            is News.Accepted -> "${n.name} accepted" to "You can ask them for days off from tomorrow."
+            is News.Knocks -> knock(n.name) to "Partners approve each other's days off."
+            is News.Accepted -> "${n.name} is your partner now" to "You approve each other's days off."
+            is News.Left -> "${n.name} is no longer your partner" to "Add someone else to approve your days off."
             is News.Answered -> if (n.yes) "${n.ask.name} said yes" to "Nothing to solve until ${n.ask.to.plusDays(1).short()}. Take care."
                 else "${n.ask.name} said no" to "Today's goal stays as it is."
         }
-        val to = if (n is News.Answered) BreakActivity::class.java else FriendsActivity::class.java
-        val open = PendingIntent.getActivity(ctx, if (n is News.Answered) 5 else 4,
+        val note = note(ctx, title, body, timeOff = n is News.Answered)
+        val notes = ctx.getSystemService(NotificationManager::class.java)
+        if (n is News.Wants) notes.notify(n.ask.id, WANTS, note) else notes.notify(title, OTHER, note)
+    }
+
+    fun tellFreeCareEnded(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
+        .notify("ended", OTHER, note(ctx, "Your days off need a yes", "Ask your partner to continue them, today included.", timeOff = true))
+
+    private fun note(ctx: Context, title: String, body: String, timeOff: Boolean): android.app.Notification {
+        val to = if (timeOff) BreakActivity::class.java else FriendsActivity::class.java
+        val open = PendingIntent.getActivity(ctx, if (timeOff) 5 else 4,
             Intent(ctx, to).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE)
-        val note = android.app.Notification.Builder(ctx, CHANNEL)
+        return android.app.Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(ctx.getColor(R.color.sun))
             .setContentTitle(title)
@@ -286,11 +332,9 @@ object Friends {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        val notes = ctx.getSystemService(NotificationManager::class.java)
-        if (n is News.Wants) notes.notify(n.ask.id, WANTS, note) else notes.notify(title, OTHER, note)
     }
 
-    fun invite(ctx: Context) = share(ctx, "Be my friend on DSA Everyday, so we can approve each other's days off. My friend code is " +
+    fun invite(ctx: Context) = share(ctx, "Be my partner on DSA Everyday, so we can approve each other's days off. My partner code is " +
         "${showCode(Store.get(ctx).friendCode)}\n\nThe app: $APK")
 
     fun nudge(ctx: Context, ask: Ask) = share(ctx, "I asked you for ${dayCount(ask.days)} off on DSA Everyday. Can you open the app and answer?")

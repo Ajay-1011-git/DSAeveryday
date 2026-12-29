@@ -223,6 +223,17 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
         return if (new in s.breaks) s else s.copy(breaks = s.breaks + new)
     }
 
+    /**
+     * Up to version 2.1 anyone could give themselves days off. Those stop here, today included, and need a yes to go on.
+     * The days before today stay, so nobody's streak breaks. [agreed] tells which ones a partner has said yes to.
+     */
+    fun endFreeCare(s: State, now: Long, agreed: (Break) -> Boolean): State {
+        val today = day(now)
+        return s.copy(breaks = s.breaks.mapNotNull {
+            if (it.why != Away.CARE || it.to < today || agreed(it)) it else if (it.from >= today) null else it.copy(to = today.minusDays(1))
+        })
+    }
+
     /** Days off agreed to in the last 30 days, shown to the friend who decides. */
     fun careTaken(s: State, now: Long): Int {
         val since = day(now).minusDays(29)

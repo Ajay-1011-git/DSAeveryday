@@ -9,6 +9,13 @@
         ".validate": "$code.matches(/^[A-HJ-KM-NP-Z2-9]{8}$/)"
       }
     },
+    "names": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24"
+      }
+    },
     "box": {
       "$me": {
         ".read": "auth != null && auth.uid === $me",

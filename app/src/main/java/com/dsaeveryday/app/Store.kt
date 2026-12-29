@@ -122,6 +122,27 @@ class Store private constructor(private val ctx: Context) {
     var friendCode: String
         get() = prefs.getString("friendCode", "")!!
         set(v) = prefs.edit().putString("friendCode", v).apply()
+    var namePublished: Boolean
+        get() = prefs.getBoolean("namePublished", false)
+        set(v) = prefs.edit().putBoolean("namePublished", v).apply()
+    /** Kept even after they're gone, so there is only ever one first partner. */
+    var firstPartner: String?
+        get() = prefs.getString("firstPartner", null)
+        set(v) = prefs.edit().putString("firstPartner", v).apply()
+
+    /**
+     * Once after updating to 2.4: ends days off nobody agreed to. True if some were still going on.
+     * Versions 2.2 and 2.3 didn't write down which ones a friend approved, but none could be before 30 December 2026.
+     */
+    @Synchronized
+    fun endFreeCare(): Boolean {
+        if (prefs.getBoolean("freeCareEnded", false)) return false
+        val before = state()
+        val after = update { s -> rules.endFreeCare(s, now()) { friendCode.isNotEmpty() && it.from >= LocalDate.of(2026, 12, 30) } }
+        prefs.edit().putBoolean("freeCareEnded", true).apply()
+        return after != before
+    }
+
     val circle: Circle get() = Friends.read(prefs.getString("circle", null))
     @Synchronized
     fun changeCircle(change: (Circle) -> Circle) = prefs.edit().putString("circle", Friends.write(change(circle))).apply()

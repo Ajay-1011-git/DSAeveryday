@@ -25,8 +25,9 @@ class App : Application() {
             NotificationChannel(Reminder.CHANNEL, "Daily reminder", NotificationManager.IMPORTANCE_HIGH)
         )
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(Friends.CHANNEL, "Friends", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(Friends.CHANNEL, "Partner", NotificationManager.IMPORTANCE_HIGH)
         )
+        if (store.endFreeCare()) Friends.tellFreeCareEnded(this)
         Reminder.schedule(this)
         LockService.start(this)
     }

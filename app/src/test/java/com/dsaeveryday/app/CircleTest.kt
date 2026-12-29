@@ -12,26 +12,39 @@ class CircleTest {
     private val rahul = Friend("r", "Rahul", Bond.FRIENDS, 4)
     private val ask = Ask("p", "Priya", 3, day(5))
 
-    @Test fun `a new friend can't approve until the next day`() {
-        val c = Circle(listOf(priya, rahul))
-        assertEquals(listOf(priya), c.askable(day(4), dayOf))
-        assertEquals(listOf(priya, rahul), c.askable(day(5), dayOf))
+    private fun Circle.ask(d: Int, first: String? = null) = askable(day(d), first, dayOf)
+
+    @Test fun `the first partner can approve at once`() = assertEquals(rahul, Circle(listOf(rahul)).ask(4, first = "r"))
+
+    @Test fun `a later partner can't approve until the next day`() {
+        val c = Circle(listOf(rahul))
+        assertNull(c.ask(4, first = "p"))
+        assertEquals(rahul, c.ask(5, first = "p"))
     }
 
-    @Test fun `only accepted friends can approve`() {
+    @Test fun `with several friends from an older version nobody can approve until one is chosen`() {
+        val c = Circle(listOf(priya, rahul))
+        assertTrue(c.mustChoose)
+        assertNull(c.partner)
+        assertNull(c.ask(9))
+    }
+
+    @Test fun `only an accepted partner can approve`() {
         val c = Circle(listOf(priya.copy(bond = Bond.SENT), rahul.copy(bond = Bond.GOT)))
-        assertTrue(c.askable(day(9), dayOf).isEmpty())
+        assertNull(c.ask(9))
+        assertEquals("Priya", c.sent!!.name)
         assertEquals(1, c.waiting)
     }
 
-    @Test fun `after a no only the same friend can be asked that day`() {
-        val c = Circle(listOf(priya, rahul), refusedBy = "p", refusedOn = day(6))
-        assertEquals(listOf(priya), c.askable(day(6), dayOf))
-        assertEquals(listOf(priya, rahul), c.askable(day(7), dayOf))
+    @Test fun `after a no only the same partner can be asked that day`() {
+        val c = Circle(listOf(priya), refusedBy = "p", refusedOn = day(6))
+        assertEquals(priya, c.ask(6))
+        assertNull(c.copy(friends = listOf(rahul)).ask(6, first = "r"))
+        assertEquals(rahul, c.copy(friends = listOf(rahul)).ask(7))
     }
 
-    @Test fun `removing the friend who said no doesn't open the others`() =
-        assertTrue(Circle(listOf(rahul), refusedBy = "p", refusedOn = day(6)).askable(day(6), dayOf).isEmpty())
+    @Test fun `losing a partner is news`() =
+        assertEquals(listOf(News.Left("Priya")), Circle(listOf(priya)).news(Circle()))
 
     @Test fun `news is told once`() {
         val before = Circle(listOf(priya.copy(bond = Bond.SENT)))

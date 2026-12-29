@@ -152,6 +152,25 @@ class BreaksTest {
         assertEquals(4, rules.careTaken(s, at(31)))
     }
 
+    @Test fun `days off nobody agreed to end today but keep the streak`() {
+        val s = rules.takeCare(started.solve(3, 1).solve(3, 2), day(3), 5)
+        val ended = rules.endFreeCare(s, at(5)) { false }
+        assertTrue(rules.locked(ended, at(5)))
+        assertEquals(day(4), ended.breaks.single().to)
+        assertEquals(2, rules.streak(ended, at(5)))
+        // Asking again covers today.
+        assertEquals(day(5), rules.careFrom(ended, at(5)))
+        assertFalse(rules.locked(rules.takeCare(ended, day(5), 1), at(5)))
+    }
+
+    @Test fun `days off that began today go completely`() =
+        assertTrue(rules.endFreeCare(rules.takeCare(started, day(5), 3), at(5)) { false }.breaks.isEmpty())
+
+    @Test fun `agreed, past and trip days are left alone`() {
+        val s = rules.planTrip(rules.takeCare(rules.takeCare(started, day(1), 1), day(4), 3), day(8), day(9), at(4))
+        assertEquals(s, rules.endFreeCare(s, at(5)) { it.from == day(4) })
+    }
+
     @Test fun `days off on a trip are free`() {
         val s = rules.takeCare(rules.planTrip(started, day(5), day(9), at(4)).solve(3, 4), day(6), 3)
         assertEquals(Away.CARE, rules.breakToday(s, at(7))!!.why)

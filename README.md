@@ -54,21 +54,22 @@ If the lock stops working after a while, the phone's battery saver is probably c
 - Two emergency passes a week, 15 minutes each.
 - Rules can be made stricter any time, but easier only once today is done.
 - **Time off** pauses the goal, the reminders and the streak:
-  - **A few days off:** ask a friend for 1, 3 or 5 days. Until they say yes, the day counts as usual. A yes opens your apps, costs nothing and counts from the day you asked, so a late answer still saves your streak. The first day back asks for one problem.
+  - **A few days off:** ask your partner for 1, 3 or 5 days. Until they say yes, the day counts as usual. A yes opens your apps, costs nothing and counts from the day you asked, so a late answer still saves your streak. The first day back asks for one problem.
   - **Going on a trip:** pick the dates, from tomorrow and up to two weeks. Each day away costs one extra problem. Solve them before you leave, or make them up after, never more than four problems a day.
 - You can switch between the two lists at any time. Solved problems count on both.
 - Seven problems on each list need LeetCode Premium. They're never suggested unless you turn on "I have LeetCode Premium".
 
-## Friends
+## Partner
 
-Friends approve each other's days off, so nobody can give them to themselves. Open **Friends** in the app, enter your name and send your friend code to someone. They enter it under **Enter a friend's code**, and you accept their request.
+Partners approve each other's days off, so nobody can give them to themselves. Each person has one. Open **Partner** in the app, enter your name and send your partner code to someone. They enter it under **Enter their code**, see your name, and you accept their request.
 
-- A new friend can approve from the next day.
+- Your first partner can approve at once. If you change partners, the new one can approve from the next day.
 - They see how many days off you've had in the last 30.
-- After a no, you can ask the same friend again, but nobody else until the next day.
-- The app looks for requests every two minutes while the screen is on, so **Message** your friend if it's urgent.
+- After a no, you can ask again, but switching partners doesn't help until the next day.
+- The app looks for requests every two minutes while the screen is on, so **Message** your partner if it's urgent.
+- Days off started in version 2.1 or older end when you update, and need your partner's yes to go on.
 
-Your name, friend code, friends and requests are kept in a Firebase database, readable only by you and the friends they concern. There's no email or password. **Stop using friends** deletes all of it.
+Your name, partner code, partner and requests are kept in a Firebase database. Someone with your code can see your name; everything else is readable only by you and the person it concerns. There's no email or password. **Stop using this** deletes all of it.
 
 ## Lock and home screen
 
@@ -95,7 +96,7 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleRelea
 
 This also refreshes `DSA-Everyday.apk` and `latest.txt`. To release a new version, raise `versionCode` and `versionName` and write `whatsNew` in `app/build.gradle.kts`, rebuild, and push both files together. Installed apps look every six hours, and whenever the app is opened.
 
-Friends need a free Firebase project. Without one the app still builds, only without friends. To use your own:
+Partners need a free Firebase project. Without one the app still builds, only without partners. To use your own:
 
 1. Create a project at [console.firebase.google.com](https://console.firebase.google.com), turn on **Authentication > Sign-in method > Anonymous**, and create a **Realtime Database** in locked mode.
 2. Paste `firebase/database.rules.json` into the database's **Rules** tab and publish.
