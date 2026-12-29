@@ -91,14 +91,19 @@ object Update {
 
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
-    /** Some networks can't reach GitHub's file server, so there is a second way. It allows fewer requests, so it comes last. */
+    /**
+     * GitHub's API answers at once but allows a limited number of requests per network, so the file server steps in after
+     * that. Not the other way round: that server hands out old files for minutes after a release, and some networks
+     * can't reach part of it, which takes long to find out.
+     */
     private fun get(name: String): ByteArray =
         try { read(BuildConfig.UPDATE_URL + name) } catch (e: IOException) { read(BuildConfig.UPDATE_URL_2 + name) }
 
     private fun read(url: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
-            c.connectTimeout = 15_000
+            // For each address the server has, one after the other.
+            c.connectTimeout = 4_000
             c.readTimeout = 15_000
             c.setRequestProperty("Accept", "application/vnd.github.raw")
             if (c.responseCode != 200) throw IOException("${c.responseCode} for $url")

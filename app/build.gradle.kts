@@ -20,12 +20,12 @@ android {
         applicationId = "com.dsaeveryday.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "2.4"
+        versionCode = 21
+        versionName = "2.4.1"
         buildConfigField("String", "LEETCODE_URL", "\"https://leetcode.com/graphql\"")
-        // Where the app looks for new versions: GitHub's file server, then its API for networks that can't reach that.
-        buildConfigField("String", "UPDATE_URL", "\"https://raw.githubusercontent.com/Ajay-1011-git/DSAeveryday/main/\"")
-        buildConfigField("String", "UPDATE_URL_2", "\"https://api.github.com/repos/Ajay-1011-git/DSAeveryday/contents/\"")
+        // Where the app looks for new versions: GitHub's API, then its file server.
+        buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/Ajay-1011-git/DSAeveryday/contents/\"")
+        buildConfigField("String", "UPDATE_URL_2", "\"https://raw.githubusercontent.com/Ajay-1011-git/DSAeveryday/main/\"")
         // Both end up inside the app, which is normal: firebase/database.rules.json is what protects the data.
         buildConfigField("String", "FIREBASE_KEY", "\"${env["FIREBASE_KEY"] ?: ""}\"")
         buildConfigField("String", "FIREBASE_DB", "\"${env["FIREBASE_DB"] ?: ""}\"")
