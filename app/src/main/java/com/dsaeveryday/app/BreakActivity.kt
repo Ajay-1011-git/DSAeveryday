@@ -29,7 +29,9 @@ class BreakActivity : Activity() {
     override fun onResume() {
         super.onResume()
         render()
-        if (store.friendCode.isNotEmpty()) online({ Friends.quietly(this) }) { if (!working) render() }
+        val shown = store.circle
+        // Redrawn only for news, or a tap at that moment would be lost.
+        if (store.friendCode.isNotEmpty()) online({ Friends.quietly(this) }) { if (!working && store.circle != shown) render() }
     }
 
     private fun render() {
