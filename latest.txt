@@ -1,4 +1,4 @@
-19
-2.3
-a3277188b745f2ee4dced2fb11b7e8337d66596f9626f229a86ce404b9355516
-The app now updates itself. It asks first, and you never need the download link again.
+20
+2.4
+87e8e3769b78e7f54e673279695055400e10c2b4cd7b72334f6a2e4fe75edceb
+Everyone now has one partner, shown by name. Days off started in an old version need your partner's yes to continue, today included.

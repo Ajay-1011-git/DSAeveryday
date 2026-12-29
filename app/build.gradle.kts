@@ -10,7 +10,7 @@ val env = rootProject.file(".env").takeIf { it.exists() }?.readLines().orEmpty()
     .filter { "=" in it && !it.startsWith("#") }.associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
 
 // Shown on the page that offers this version to people who have an older one. One or two short sentences.
-val whatsNew = "The app now updates itself. It asks first, and you never need the download link again."
+val whatsNew = "Everyone now has one partner, shown by name. Days off started in an old version need your partner's yes to continue, today included."
 
 android {
     namespace = "com.dsaeveryday.app"
@@ -20,8 +20,8 @@ android {
         applicationId = "com.dsaeveryday.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "2.3"
+        versionCode = 20
+        versionName = "2.4"
         buildConfigField("String", "LEETCODE_URL", "\"https://leetcode.com/graphql\"")
         // Where the app looks for new versions: GitHub's file server, then its API for networks that can't reach that.
         buildConfigField("String", "UPDATE_URL", "\"https://raw.githubusercontent.com/Ajay-1011-git/DSAeveryday/main/\"")
