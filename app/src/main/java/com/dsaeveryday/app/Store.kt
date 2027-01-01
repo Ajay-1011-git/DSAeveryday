@@ -1,7 +1,6 @@
 package com.dsaeveryday.app
 
 import android.content.Context
-import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -57,7 +56,9 @@ class Store private constructor(private val ctx: Context) {
         get() = prefs.getStringSet("blocked", emptySet())!!.toSet()
         set(v) = prefs.edit().putStringSet("blocked", v).apply()
     private var goals: Goal
-        get() = Goal(prefs.getInt("goal", 3), prefs.getInt("goalLater", 0).takeIf { it > 0 }, LocalDate.ofEpochDay(prefs.getLong("goalFrom", 0)))
+        get() = prefs.getInt("goalLater", 0).let { later ->
+            if (later > 0) Goal(prefs.getInt("goal", 3), later, LocalDate.ofEpochDay(prefs.getLong("goalFrom", 0))) else Goal(prefs.getInt("goal", 3))
+        }
         set(v) = prefs.edit().putInt("goal", v.now).putInt("goalLater", v.later ?: 0).putLong("goalFrom", v.from?.toEpochDay() ?: 0).apply()
     private fun today() = Rules(emptyList(), Config(dayStartHour = dayStartHour)).day(now())
     val goal: Int get() = goals.on(today())
@@ -161,47 +162,57 @@ class Store private constructor(private val ctx: Context) {
     fun mayRelax() = !ready || rules.doneToday(state(), now())
 
     @Synchronized
-    fun state(): State {
-        val j = JSONObject(prefs.getString("state", null) ?: return State())
-        val solved = j.getJSONObject("solved")
-        val credits = j.getJSONArray("credits")
-        fun days(k: String) = j.getJSONArray(k).let { a -> List(a.length()) { LocalDate.parse(a.getString(it)) } }
-        return State(
-            solved = solved.keys().asSequence().associateWith { solved.getLong(it) },
-            credits = List(credits.length()) {
-                val c = credits.getJSONArray(it)
-                Credit(LocalDate.parse(c.getString(0)), c.getString(1), Kind.valueOf(c.getString(2)))
-            },
-            doneDays = days("doneDays").toSet(),
-            lastProcessed = j.getLong("lastProcessed"),
-            passes = days("passes"),
-            passUntil = j.getLong("passUntil"),
-            // Missing in data saved by version 1.3 and older.
-            skipped = j.optJSONArray("skipped")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
-            // Missing in data saved by version 1.8 and older.
-            breaks = j.optJSONArray("breaks")?.let { a ->
-                List(a.length()) {
-                    val b = a.getJSONArray(it)
-                    Break(LocalDate.parse(b.getString(0)), LocalDate.parse(b.getString(1)), Away.valueOf(b.getString(2)), b.getInt(3))
-                }
-            } ?: emptyList(),
-        )
-    }
+    fun state(): State = prefs.getString("state", null)?.let { Shared.readState(JSONObject(it)) } ?: State()
 
     @Synchronized
     fun update(change: (State) -> State): State {
         val s = change(state())
-        val j = JSONObject()
-            .put("solved", JSONObject(s.solved))
-            .put("credits", JSONArray(s.credits.map { JSONArray(listOf(it.day.toString(), it.slug, it.kind.name)) }))
-            .put("doneDays", JSONArray(s.doneDays.map { it.toString() }))
-            .put("lastProcessed", s.lastProcessed)
-            .put("passes", JSONArray(s.passes.map { it.toString() }))
-            .put("passUntil", s.passUntil)
-            .put("skipped", JSONArray(s.skipped))
-            .put("breaks", JSONArray(s.breaks.map { JSONArray(listOf(it.from.toString(), it.to.toString(), it.why.name, it.packed)) }))
-        prefs.edit().putString("state", j.toString()).commit()
+        prefs.edit().putString("state", Shared.write(s).toString()).commit()
         return s
+    }
+
+    // The browser
+
+    /** True from the moment a code for the browser is made until it is unlinked. */
+    var sharing: Boolean
+        get() = prefs.getBoolean("sharing", false)
+        set(v) = prefs.edit().putBoolean("sharing", v).apply()
+    /** When the last code was made, in milliseconds. */
+    var linkMade: Long
+        get() = prefs.getLong("linkMade", 0)
+        set(v) = prefs.edit().putLong("linkMade", v).apply()
+    var browserLinked: Boolean
+        get() = prefs.getBoolean("browserLinked", false)
+        set(v) = prefs.edit().putBoolean("browserLinked", v).apply()
+    /** What phone and browser last agreed on, and its number online. */
+    val sharedBase: Shared? get() = prefs.getString("sharedBase", null)?.ifEmpty { null }?.let(Shared::read)
+    val sharedRev: Long get() = prefs.getLong("sharedRev", 0)
+    fun agreed(on: Shared?, rev: Long) = prefs.edit().putString("sharedBase", on?.write() ?: "").putLong("sharedRev", rev).apply()
+
+    /** Something the browser should hear about has changed. */
+    @Volatile var dirty = false
+    private val watch = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key in SHARED) dirty = true }
+    init { prefs.registerOnSharedPreferenceChangeListener(watch) }
+
+    @Synchronized
+    fun shared() = circle.let { c ->
+        Shared(state(), username, list.name, goals, dayStartHour, hasPremium, friendName, friendCode, c.mine, c.refusedBy, c.refusedOn, firstPartner, browserLinked)
+    }
+
+    /** Takes over the result of [merge], which is given what is here at this moment. */
+    @Synchronized
+    fun adopt(merge: (Shared) -> Shared): Shared {
+        val old = shared()
+        val new = merge(old)
+        if (new == old) return new
+        prefs.edit().putString("state", Shared.write(new.state).toString())
+            .putString("username", new.username).putString("list", new.list)
+            .putInt("goal", new.goal.now).putInt("goalLater", new.goal.later ?: 0).putLong("goalFrom", new.goal.from?.toEpochDay() ?: 0)
+            .putInt("dayStart", new.dayStart).putBoolean("premium", new.premium)
+            .putString("friendName", new.friendName).putString("friendCode", new.friendCode).putString("firstPartner", new.firstPartner)
+            .putBoolean("browserLinked", new.browser).commit()
+        changeCircle { if (new.friendCode.isEmpty()) Circle() else it.copy(mine = new.mine, refusedBy = new.refusedBy, refusedOn = new.refusedOn) }
+        return new
     }
 
     companion object {
@@ -210,5 +221,6 @@ class Store private constructor(private val ctx: Context) {
             instance ?: Store(ctx.applicationContext).also { instance = it }
         }
         fun now() = System.currentTimeMillis() / 1000
+        private val SHARED = setOf("state", "username", "list", "goal", "goalLater", "goalFrom", "dayStart", "premium", "friendName", "friendCode", "circle", "firstPartner")
     }
 }
