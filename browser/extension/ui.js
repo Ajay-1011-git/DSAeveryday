@@ -57,6 +57,11 @@ export function sure(title, body, yes, no = 'Cancel') {
   });
 }
 
+/** After an update, until it is closed. */
+const news = await fetch('/whats-new.txt').then(r => r.text()).catch(() => '');
+export const welcome = d => d.welcome === chrome.runtime.getManifest().version && el('section', { className: 'card offer' }, el('div', {}, el('h2', {}, `Updated to version ${d.welcome}`), text('ash', news)),
+  button('OK', () => ask('welcomed')));
+
 /** "A new version is ready", wherever it fits. */
 export const offer = latest => latest && el('section', { className: 'card offer' }, el('div', {}, el('h2', {}, `Version ${latest.version} is ready`), text('ash', latest.news)),
   el('div', { className: 'pair' }, button('Later', () => ask('updateLater')), el('a', { className: 'button main', href: 'app.html#update' }, 'Update')));

@@ -206,6 +206,7 @@ const actions = {
   answer: ({ id, yes }) => online(() => partner.answer(id, yes)),
 
   async newest({ force, now }) { await newest(force, now); return {}; },
+  async welcomed() { await save({ welcome: '' }); return {}; },
   async updateLater() { const d = await load(); await save({ updateLater: d.rules.day(now()) }); return {}; },
 };
 
@@ -239,10 +240,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
 // Waking up
 
-chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
   const d = await inTurn(enforce), { updated } = await chrome.storage.local.get('updated');
   // Updating closes the extension's own pages, so the one it was started from comes back.
   await chrome.storage.local.remove('updated');
+  const { version } = chrome.runtime.getManifest();
+  if (reason === 'update' && previousVersion !== version) await save({ welcome: version });
   if (updated || reason === 'install' && !d.ready) chrome.runtime.openOptionsPage();
 });
 chrome.runtime.onStartup.addListener(() => inTurn(enforce));

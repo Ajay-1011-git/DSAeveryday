@@ -13,6 +13,8 @@ const DEFAULTS = {
   browser: false, sharedBase: '', sharedRev: 0,
   /** A newer version that is ready, {version, sha, news}, and the day "later" was chosen. */
   update: null, updateChecked: 0, updateLater: '',
+  /** The version just updated to, until its note is closed. */
+  welcome: '',
 };
 
 const lists = {};

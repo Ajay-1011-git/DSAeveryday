@@ -2,7 +2,7 @@
 import { load, ask, now } from './store.js';
 import { quilt } from './art.js';
 import { due } from './update.js';
-import { el, text, brand, look, offer, short } from './ui.js';
+import { el, text, brand, look, offer, welcome, short } from './ui.js';
 import * as pages from './pages.js';
 
 const PAGES = { today: 'Today', partner: 'Partner', 'time-off': 'Time off', sites: 'Sites', settings: 'Settings' };
@@ -30,8 +30,8 @@ function build() {
   return [
     el('nav', { ariaLabel: 'Pages' }, brand(), ...Object.entries(PAGES).map(([key, title]) => el('a', { href: '#' + key, ...(key === at && { 'aria-current': 'page' }) }, title, f[key] instanceof Node ? f[key] : el('span', { className: 'mono' }, f[key]))),
       el('p', { className: 'mono foot' }, `version ${chrome.runtime.getManifest().version}`)),
-    at === 'today' ? el('main', { id: 'page' }, el('div', { className: 'words' }, offer(due(d)), pages.today(d, draw)), canvas())
-      : el('main', { id: 'page' }, at !== 'update' && offer(due(d)), pages[at.replace('-o', 'O')](d, draw)),
+    at === 'today' ? el('main', { id: 'page' }, el('div', { className: 'words' }, offer(due(d)) || welcome(d), pages.today(d, draw)), canvas())
+      : el('main', { id: 'page' }, at !== 'update' && (offer(due(d)) || welcome(d)), pages[at.replace('-o', 'O')](d, draw)),
   ];
 }
 

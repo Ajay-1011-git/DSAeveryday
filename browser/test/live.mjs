@@ -246,6 +246,9 @@ try {
   ok('it restarts and opens again', !!again);
   const s2 = again && (await send('Target.attachToTarget', { targetId: again.targetId, flatten: true })).sessionId;
   ok('as the new version, with everything kept', await until(async () => await run(s2, 'chrome.runtime.getManifest().version') === '9.9' && JSON.stringify(await run(s2, `chrome.storage.local.get(['username','state'])`)) === JSON.stringify(before), 5000));
+  const fresh = { text: () => run(s2, 'document.body.innerText') }; ok('and says that it worked', await sees(fresh, 'Updated to version 9.9'), await fresh.text().catch(() => ''));
+  if (shots) { await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, s2); await wait(300); fs.writeFileSync(path.join(shots, 'updated.png'), Buffer.from((await send('Page.captureScreenshot', {}, s2)).data, 'base64')); }
+  await run(s2, `[...document.querySelectorAll('button')].find(b => b.innerText === 'OK').click()`); ok('until it is closed', await until(async () => !(await fresh.text()).includes('Updated to version')));
 
   ok('nothing went wrong in the background', problems.length === 0, problems.join('\n'));
 } catch (e) { failed++; console.log('STOPPED', e, problems); } finally { chrome.kill(); server.close(); await wait(400); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); }
