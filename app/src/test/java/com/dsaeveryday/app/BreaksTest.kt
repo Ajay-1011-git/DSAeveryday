@@ -154,7 +154,7 @@ class BreaksTest {
 
     @Test fun `days off nobody agreed to end today but keep the streak`() {
         val s = rules.takeCare(started.solve(3, 1).solve(3, 2), day(3), 5)
-        val ended = rules.endFreeCare(s, at(5)) { false }
+        val ended = rules.endFreeCare(s, at(5), alone = false) { false }
         assertTrue(rules.locked(ended, at(5)))
         assertEquals(day(4), ended.breaks.single().to)
         assertEquals(2, rules.streak(ended, at(5)))
@@ -164,11 +164,44 @@ class BreaksTest {
     }
 
     @Test fun `days off that began today go completely`() =
-        assertTrue(rules.endFreeCare(rules.takeCare(started, day(5), 3), at(5)) { false }.breaks.isEmpty())
+        assertTrue(rules.endFreeCare(rules.takeCare(started, day(5), 3), at(5), alone = false) { false }.breaks.isEmpty())
 
     @Test fun `agreed, past and trip days are left alone`() {
         val s = rules.planTrip(rules.takeCare(rules.takeCare(started, day(1), 1), day(4), 3), day(8), day(9), at(4))
-        assertEquals(s, rules.endFreeCare(s, at(5)) { it.from == day(4) })
+        assertEquals(s, rules.endFreeCare(s, at(5), alone = false) { it.from == day(4) })
+    }
+
+    @Test fun `without a partner, old days off go on within the limit`() {
+        val s = rules.takeCare(started, day(4), 5)
+        val kept = rules.endFreeCare(s, at(5), alone = true) { false }
+        // The 4th is used, so two of the three are left.
+        assertFalse(rules.locked(kept, at(6)))
+        assertTrue(rules.locked(kept, at(7)))
+    }
+
+    @Test fun `three days alone in any thirty`() {
+        var s = rules.takeAlone(started, 2, at(4))
+        assertFalse(rules.locked(s, at(5)))
+        assertTrue(rules.locked(s, at(6)))
+        assertEquals(1, rules.aloneLeft(s, at(6)))
+        s = rules.takeAlone(s, 3, at(6))
+        assertFalse(rules.locked(s, at(6)))
+        assertTrue(rules.locked(s, at(7)))
+        assertEquals(s, rules.takeAlone(s, 1, at(7)))
+        assertEquals(0, rules.aloneLeft(s, at(31)))
+        // Coming back early keeps the rest, and days a partner agreed to count too.
+        assertEquals(2, rules.aloneLeft(rules.endBreak(rules.takeAlone(started, 3, at(4)), at(5)), at(5)))
+        assertEquals(0, rules.aloneLeft(rules.takeCare(started, day(4), 5), at(9)))
+        // After thirty days they come back.
+        assertEquals(2, rules.aloneLeft(s, at(4) + 31 * 86400L))
+    }
+
+    @Test fun `added days off join the running ones and end with them`() {
+        val s = rules.takeAlone(rules.takeAlone(started, 2, at(4)), 1, at(5))
+        assertEquals(day(6), s.breaks.single().to)
+        assertEquals(s, rules.takeCare(s, day(6), 1))
+        val back = rules.endBreak(s, at(5))
+        assertTrue(rules.locked(back, at(5)) && rules.locked(back, at(6)))
     }
 
     @Test fun `days off on a trip are free`() {

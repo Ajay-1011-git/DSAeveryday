@@ -139,9 +139,9 @@ class Store private constructor(private val ctx: Context) {
     fun endFreeCare(): Boolean {
         if (prefs.getBoolean("freeCareEnded", false)) return false
         val before = state()
-        val after = update { s -> rules.endFreeCare(s, now()) { friendCode.isNotEmpty() && it.from >= LocalDate.of(2026, 12, 30) } }
+        val after = update { s -> rules.endFreeCare(s, now(), alone = circle.real.isEmpty()) { friendCode.isNotEmpty() && it.from >= LocalDate.of(2026, 12, 30) } }
         prefs.edit().putBoolean("freeCareEnded", true).apply()
-        return after != before
+        return after != before && rules.breakToday(after, now())?.why != Away.CARE
     }
 
     val circle: Circle get() = Friends.read(prefs.getString("circle", null))
@@ -211,7 +211,7 @@ class Store private constructor(private val ctx: Context) {
             .putInt("dayStart", new.dayStart).putBoolean("premium", new.premium)
             .putString("friendName", new.friendName).putString("friendCode", new.friendCode).putString("firstPartner", new.firstPartner)
             .putBoolean("browserLinked", new.browser).commit()
-        changeCircle { if (new.friendCode.isEmpty()) Circle() else it.copy(mine = new.mine, refusedBy = new.refusedBy, refusedOn = new.refusedOn) }
+        changeCircle { if (new.friendCode.isEmpty()) Circle(refusedBy = new.refusedBy, refusedOn = new.refusedOn) else it.copy(mine = new.mine, refusedBy = new.refusedBy, refusedOn = new.refusedOn) }
         return new
     }
 

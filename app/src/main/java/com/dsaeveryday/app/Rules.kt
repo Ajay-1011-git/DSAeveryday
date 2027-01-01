@@ -217,21 +217,35 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
     /** More days can be asked for once the ones already agreed to are nearly over. */
     fun canAskCare(s: State, now: Long) = careFrom(s, now) <= day(now).plusDays(2)
 
-    /** A friend said yes. Counts from the day it was asked for, so a late answer still saves the streak. Safe to call twice. */
+    /** Days off someone without a partner can still take: [ALONE] in any 30 days, counting those a partner agreed to. */
+    fun aloneLeft(s: State, now: Long) = (ALONE - careTaken(s, now)).coerceAtLeast(0)
+
+    fun takeAlone(s: State, days: Int, now: Long): State =
+        minOf(days, aloneLeft(s, now)).let { if (it < 1 || !canAskCare(s, now)) s else takeCare(s, careFrom(s, now), it) }
+
+    /**
+     * A friend said yes. Counts from the day it was asked for, so a late answer still saves the streak.
+     * Days that follow on from others off join them, so they end together. Safe to call twice.
+     */
     fun takeCare(s: State, from: LocalDate, days: Int): State {
         val new = Break(from, from.plusDays(days.coerceIn(1, LONGEST_CARE) - 1L), Away.CARE)
-        return if (new in s.breaks) s else s.copy(breaks = s.breaks + new)
+        if ((0L until new.days).all { breakOn(s, from.plusDays(it))?.why == Away.CARE }) return s
+        val before = s.breaks.find { it.why == Away.CARE && it.to == from.minusDays(1) }
+        return s.copy(breaks = s.breaks - setOfNotNull(before) + new.copy(from = before?.from ?: from))
     }
 
     /**
      * Up to version 2.1 anyone could give themselves days off. Those stop here, today included, and need a yes to go on.
      * The days before today stay, so nobody's streak breaks. [agreed] tells which ones a partner has said yes to.
+     * With no partner to ask ([alone]) they go on, as far as [takeAlone] allows.
      */
-    fun endFreeCare(s: State, now: Long, agreed: (Break) -> Boolean): State {
+    fun endFreeCare(s: State, now: Long, alone: Boolean, agreed: (Break) -> Boolean): State {
         val today = day(now)
-        return s.copy(breaks = s.breaks.mapNotNull {
+        val last = s.breaks.filter { it.why == Away.CARE && it.to >= today && !agreed(it) }.maxOfOrNull { it.to } ?: return s
+        val ended = s.copy(breaks = s.breaks.mapNotNull {
             if (it.why != Away.CARE || it.to < today || agreed(it)) it else if (it.from >= today) null else it.copy(to = today.minusDays(1))
         })
+        return if (alone) takeAlone(ended, Break(today, last, Away.CARE).days, now) else ended
     }
 
     /** Days off agreed to in the last 30 days, shown to the friend who decides. */
@@ -287,5 +301,7 @@ class Rules(val problems: List<Problem>, val cfg: Config) {
         const val LONGEST_TRIP = 14L
         /** The most days off one request can ask for. */
         const val LONGEST_CARE = 5
+        /** Days off in any 30 that someone without a partner can take without asking anyone. */
+        const val ALONE = 3
     }
 }
