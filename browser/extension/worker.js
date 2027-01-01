@@ -3,6 +3,8 @@ import { Goal, dayOf, nextDay } from './rules.js';
 import { load, save, now, LISTS } from './store.js';
 import { OPEN_HOSTS, addresses, blocked, openFilters, readSite } from './sites.js';
 import { recent, signedIn } from './leetcode.js';
+import * as partner from './partner.js';
+import { newest } from './update.js';
 
 const PAGE = chrome.runtime.getURL('blocked.html');
 const MAIN = { resourceTypes: ['main_frame'] };
@@ -39,14 +41,35 @@ function badge(d) {
   chrome.action.setBadgeText({ text: !d.ready ? '!' : left ? `${left}` : '' });
   chrome.action.setBadgeBackgroundColor({ color: d.locked || !d.ready ? '#FF4A26' : '#1F7A58' });
   chrome.action.setBadgeTextColor({ color: '#FFFFFF' });
-  chrome.action.setTitle({ title: !d.ready ? 'DSA Everyday: set up' : left ? `DSA Everyday: ${left} to solve today` : 'DSA Everyday: done for today' });
+  chrome.action.setTitle({ title: !d.ready ? 'DSA Everyday: set up' : left ? `DSA Everyday: ${left} to solve today` : d.off ? 'DSA Everyday: day off' : 'DSA Everyday: done for today' });
 }
+
+// Partner and phone
+
+/** Gets what's new and tells about it. */
+async function sync() {
+  const news = await partner.sync();
+  synced = Date.now();
+  for (const n of news) chrome.notifications.create(`${n.page}#${Date.now()}${Math.random()}`, { type: 'basic', iconUrl: 'icons/128.png', title: n.title, message: n.body });
+  return enforce();
+}
+/** For when there is something better to do than report a lost connection. */
+const quietly = () => sync().catch(e => console.info('Not synced:', e.message));
+let synced = 0;
+
+chrome.notifications.onClicked.addListener(id => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('app.html#' + id.split('#')[0]) });
+  chrome.notifications.clear(id);
+});
 
 // Checking LeetCode
 
 /** {message} says why today isn't done yet. */
 async function check() {
+  // A partner may have said yes meanwhile, or the phone may already know.
+  await quietly();
   const d = await load();
+  if (d.off) return { message: null };
   if (!d.ready) return { message: 'Add your LeetCode username first.' };
   let found;
   try { found = await recent(d.username); } catch { return { message: 'Couldn’t reach LeetCode. Check your internet and try again.' }; }
@@ -81,6 +104,7 @@ const LATER = { error: 'You can make this easier once today’s problems are don
 const actions = {
   look: async () => ({ locked: (await enforce()).locked }),
   check,
+  sync: async () => { await quietly(); return {}; },
   who: async () => ({ username: (await signedIn())?.username ?? '' }),
 
   async start({ username, list, goal, sites }) {
@@ -149,15 +173,55 @@ const actions = {
     return {};
   },
 
+  async unskip() { const { state } = await load(); await save({ state: { ...state, skipped: [] } }); return {}; },
+
   async skip() { const d = await load(); await save({ state: d.rules.skip(d.state) }); return {}; },
 
   async pass() {
+    // The phone may have used some.
+    await quietly();
     const d = await load();
     await save({ state: d.rules.usePass(d.state, now()) });
     await enforce();
     return {};
   },
+
+  // Time off
+  planTrip: ({ from, to }) => state((s, rules) => rules.planTrip(s, from, to, now())),
+  cancelTrip: () => state((s, rules) => rules.cancelTrip(s, now())),
+  endBreak: () => state((s, rules) => rules.endBreak(s, now())),
+  askDays: ({ days }) => online(() => partner.askDays(days)),
+  cancelAsk: () => online(partner.cancelAsk),
+
+  // Partner and phone
+  link: ({ code, sites }) => online(async () => { await partner.link(code, sites); await check(); }),
+  unlink: () => online(partner.unlink),
+  join: ({ name }) => online(() => partner.join(name)),
+  leave: () => online(partner.leave),
+  add: ({ code }) => online(() => partner.add(code)),
+  accept: ({ id }) => online(() => partner.accept(id)),
+  remove: ({ ids }) => online(() => partner.remove(ids)),
+  answer: ({ id, yes }) => online(() => partner.answer(id, yes)),
+
+  async newest({ force, now }) { await newest(force, now); return {}; },
+  async updateLater() { const d = await load(); await save({ updateLater: d.rules.day(now()) }); return {}; },
 };
+
+async function state(change) {
+  const d = await load();
+  await save({ state: change(d.state, d.rules) });
+  await enforce();
+  return {};
+}
+
+async function online(work) {
+  try { await work(); } catch (e) {
+    if (e instanceof partner.Problem) return { error: e.message };
+    console.info(e);
+    return { error: 'That didn’t work. Check your internet and try again.' };
+  } finally { await enforce(); }
+  return {};
+}
 
 /** One thing at a time, or two changes at once could undo each other. */
 let busy = Promise.resolve();
@@ -165,23 +229,30 @@ const inTurn = work => (busy = busy.then(work, work));
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || !Object.hasOwn(actions, message.what)) return;
-  inTurn(() => actions[message.what](message)).then(reply, error => { console.warn(error); reply({ error: 'That didn’t work. Try again.' }); });
+  inTurn(() => actions[message.what](message)).then(reply, error => { console.warn(error); reply({ error: 'That didn’t work. Try again.' }); })
+    // Passed on to the phone after the page has its answer.
+    .then(async () => { if (!['look', 'sync', 'check', 'who', 'newest'].includes(message.what) && (await load()).browser) inTurn(quietly); });
   return true;
 });
 
 // Waking up
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  const d = await inTurn(enforce);
-  if (reason === 'install' && !d.ready) chrome.runtime.openOptionsPage();
+  const d = await inTurn(enforce), { updated } = await chrome.storage.local.get('updated');
+  // Updating closes the extension's own pages, so the one it was started from comes back.
+  await chrome.storage.local.remove('updated');
+  if (updated || reason === 'install' && !d.ready) chrome.runtime.openOptionsPage();
 });
 chrome.runtime.onStartup.addListener(() => inTurn(enforce));
 // Only if missing: making it again on every wake-up would keep putting it off.
-chrome.alarms.get('look').then(a => a ?? chrome.alarms.create('look', { periodInMinutes: 2 }));
+chrome.alarms.get('look').then(a => a ?? chrome.alarms.create('look', { periodInMinutes: 1 }));
 chrome.alarms.onAlarm.addListener(({ name }) => inTurn(async () => {
-  const d = await enforce();
+  let d = await enforce();
+  // Every two minutes, and more often while an answer is awaited.
+  if (name === 'look' && d.account && (d.mine || Date.now() - synced > 110_000)) d = await quietly() ?? d;
+  if (name === 'look') await newest().catch(() => {});
   // While someone has LeetCode open, a solution is noticed without asking.
-  if (name === 'look' && d.ready && !d.rules.done(d.state, now()) && (await chrome.tabs.query({ url: 'https://leetcode.com/*' })).length) await check();
+  if (name === 'look' && d.ready && !d.off && !d.rules.done(d.state, now()) && (await chrome.tabs.query({ url: 'https://leetcode.com/*' })).length) await check();
 }));
 chrome.tabs.onUpdated.addListener(async (id, change) => {
   if (!change.url) return;

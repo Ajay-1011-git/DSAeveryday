@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DSA Everyday",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Blocks distracting sites until LeetCode shows you've solved today's problems.",
   "minimum_chrome_version": "120",
   "icons": {
@@ -13,7 +13,7 @@
   "action": {
     "default_popup": "popup.html"
   },
-  "options_page": "settings.html",
+  "options_page": "app.html",
   "background": {
     "service_worker": "worker.js",
     "type": "module"
@@ -21,10 +21,16 @@
   "permissions": [
     "storage",
     "alarms",
+    "notifications",
     "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
     "*://*.leetcode.com/*",
+    "https://identitytoolkit.googleapis.com/*",
+    "https://securetoken.googleapis.com/*",
+    "https://*.firebasedatabase.app/*",
+    "https://api.github.com/*",
+    "https://raw.githubusercontent.com/*",
     "*://*.instagram.com/*",
     "*://*.youtube.com/*",
     "*://*.youtu.be/*",
