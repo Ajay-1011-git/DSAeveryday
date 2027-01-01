@@ -1,6 +1,6 @@
 // What is on each page. `draw` draws the page again.
 import { ask, now, LISTS } from './store.js';
-import { Goal, addDays, length, LONGEST_TRIP } from './rules.js';
+import { ALONE, Goal, addDays, length, LONGEST_TRIP } from './rules.js';
 import { SITES, name, readSite } from './sites.js';
 import { showCode } from './share.js';
 import { canUpdate, install, DOWNLOAD } from './update.js';
@@ -96,12 +96,12 @@ export function partner(d, draw) {
       b.textContent = 'Copied';
     })));
   const news = [...asks, ...requests];
-  return [header('Partner', 'You approve each other’s days off, so nobody can give them to themselves.'),
+  return [header('Partner', 'You approve each other’s days off.'),
     error('asks'),
     el('div', { className: 'columns' }, left, news.length === 1 ? news[0] : news.length ? el('div', { className: 'stack' }, news) : code || card('Nothing to answer', `Requests from ${mine?.name ?? 'your partner'} appear here, in a notification${d.browser ? ' and on your phone' : ''}.`)),
     news.length > 0 && code && el('div', { className: 'columns', style: 'margin-top:16px' }, code),
     el('div', { className: 'after' }, text('ash small', `Your partner sees you as ${d.friendName}, the days off you ask for, and how many you’ve had in the last 30 days. Your problems and blocked sites stay private.`),
-      button('Stop using this', async e => { const b = e.currentTarget; if (await sure('Stop using this?', `This deletes your name, code, partner and requests online${d.browser ? ', on your phone too' : ''}, and can’t be undone. Without a partner, nobody can approve days off for you.`, 'Delete and stop')) go('leave', 'leave')(b); })), error('leave')];
+      button('Stop using this', async e => { const b = e.currentTarget; if (await sure('Stop using this?', `This deletes your name, code, partner and requests online${d.browser ? ', on your phone too' : ''}, and can’t be undone. Without a partner you can take ${ALONE} days off in any 30, from tomorrow if you have one now.`, 'Delete and stop')) go('leave', 'leave')(b); })), error('leave')];
 }
 
 // Time off
@@ -111,13 +111,18 @@ export function timeOff(d, draw) {
   const t = now(), { rules, state } = d, today = rules.day(t), go = (key, what, more) => act(draw, key, what, more), care = d.off?.why === 'CARE' ? d.off : null;
   const friends = d.friends.filter(f => f.bond === 'friends'), p = friends.length === 1 ? friends[0] : null;
   const able = p && (p.id === d.firstPartner || rules.day(p.since / 1000) < today) && (d.refusedOn !== today || p.id === d.refusedBy) ? p : null;
+  const alone = !friends.length, left = rules.aloneLeft(state, t), allowed = alone && d.refusedOn !== today;
+  const buttons = (label, all, what) => all.map(n => button(label + dayCount(n), go('care', what, { days: n })));
   const askFor = able ? [text('ash small', `${d.refusedOn === today ? `${able.name} said no today. You can explain and ask again. ` : ''}Days start on ${short(rules.careFrom(state, t))}. ${able.name} also sees how many you’ve had in the last 30.`),
-      el('div', { className: 'keys three' }, [1, 3, 5].map(n => button(`Ask for ${dayCount(n)}`, go('care', 'askDays', { days: n }))))]
-    : [text('ash small', d.refusedOn === today ? 'Someone said no today, so a new partner can’t approve until tomorrow.' : p ? `${p.name} can approve from tomorrow.` : ''), el('div', { className: 'keys' }, el('a', { className: 'button', href: '#partner' }, friends.length > 1 ? 'Choose your partner' : p ? 'See partner' : 'Add a partner'))];
+      el('div', { className: 'keys three' }, buttons('Ask for ', [1, 3, 5], 'askDays'))]
+    : alone ? [text('ash small', !allowed ? 'You had a partner today, so you can take days yourself from tomorrow.' : left ? `Days start on ${short(rules.careFrom(state, t))}. You have ${left} of ${ALONE} left. Come back early and you keep the rest.` : `You’ve taken your ${ALONE} days for now.`),
+      el('div', { className: 'keys three' }, allowed && buttons('Take ', Array.from({ length: left }, (_, i) => i + 1), 'takeDays'), (!allowed || !left) && el('a', { className: 'button', href: '#partner' }, 'Add a partner'))]
+    : [text('ash small', p ? `${p.name} can approve from tomorrow.` : ''), el('div', { className: 'keys' }, el('a', { className: 'button', href: '#partner' }, p ? 'See partner' : 'Choose your partner'))];
   const first = d.mine ? card(`Waiting for ${d.mine.name}`, `You asked for ${d.mine.days === 1 ? short(d.mine.from) : `${short(d.mine.from)} to ${short(addDays(d.mine.from, d.mine.days - 1))}`}. ${care ? `Your days off go on until ${short(addDays(care.to, 1))}.` : 'Until they say yes, the day counts as usual.'} A late yes still covers it and saves your streak.`,
       el('div', { className: 'keys' }, button('Take back request', go('care', 'cancelAsk'))), error('care'))
     : care ? card('Take care', `Nothing to solve until ${short(addDays(care.to, 1))}. That day asks for one problem.`, rules.canAskCare(state, t) && askFor, el('div', { className: 'keys' }, button('I’m ready again', go('care', 'endBreak'))), error('care'))
-    : card('Need a few days off?', 'Your partner decides. If they say yes, your sites open and there’s nothing to make up. The first day back asks for one problem.', ...askFor, error('care'));
+    : card('Need a few days off?', alone ? `When you’re unwell or needed at home, you can take up to ${ALONE} days in any 30. Your sites open and there’s nothing to make up. The first day back asks for one problem. A partner can approve more.`
+      : 'Your partner decides. If they say yes, your sites open and there’s nothing to make up. The first day back asks for one problem.', ...askFor, error('care'));
 
   const trip = rules.trip(state), fresh = !trip || rules.canPlanTrip(state, t) && trip.from <= today, tomorrow = addDays(today, 1);
   const [from, to] = fresh ? [tomorrow, addDays(today, 3)] : [trip.from, trip.to];

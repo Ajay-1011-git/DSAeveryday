@@ -149,6 +149,16 @@ try {
 
   ok('the browser itself keeps the rules', (await run(w, 'chrome.declarativeNetRequest.getDynamicRules()')).length > 1);
 
+  // Days off without a partner. Today is made unsolved first.
+  const undo = () => run(w, `chrome.storage.local.get('state').then(({state})=>chrome.storage.local.set({state:{...state,doneDays:[],credits:[],passUntil:0,breaks:[],last:${now() + 9999}}}))`);
+  const kept = await run(w, `chrome.storage.local.get('state')`); await undo();
+  await set.run(`chrome.runtime.sendMessage({what:'look'})`); await site.go('https://www.youtube.com/'); await sees(site, 'YouTube is locked');
+  await set.run(`location.hash='time-off'`); ok('without a partner, three days can be taken', await sees(set, 'You have 3 of 3 left'), await set.text()); await shot(set, 'alone.png');
+  await set.click('Take 2 days'); ok('they open the sites at once', await until(async () => (await site.at()) === 'https://www.youtube.com/'), await site.at()); ok('one is left', await sees(set, 'You have 1 of 3 left') || await sees(set, 'Take care'), await set.text());
+  await set.click('I’m ready again'); ok('coming back gives the unused ones back', await sees(set, 'You have 3 of 3 left'), await set.text());
+  await set.click('Take 3 days'); await sees(set, 'Take care'); ok('no more than three', (await set.text()).includes('Take 1') === false, await set.text());
+  await run(w, `chrome.storage.local.set(${JSON.stringify(kept)})`); await set.run(`chrome.runtime.sendMessage({what:'look'})`);
+
   // A partner, without a phone
   const today = dayOf(now(), 6), ask = what => set.run(`chrome.runtime.sendMessage(${JSON.stringify(what)})`), priya = person();
   await set.run(`location.hash='partner'`); await sees(set, 'Get a partner code'); await shot(set, 'partner-start.png');
@@ -182,6 +192,7 @@ try {
   // Leaving, then a phone that has a partner already
   await set.run(`location.hash='partner'`); await sees(set, 'Change partner'); await set.click('Stop using this'); await sees(set, 'Delete and stop'); await set.click('Delete and stop');
   ok('stopping leaves nothing online', await until(async () => !everything().box && !JSON.stringify(everything()).includes(me)), await set.text() + JSON.stringify(everything()));
+  await set.run(`location.hash='time-off'`); ok('ending with a partner opens no days the same day', await sees(set, 'You can take days yourself from tomorrow') || await sees(set, 'so you can take days yourself from tomorrow'), await set.text()); await set.run(`location.hash='partner'`);
   const phone = person(), code = 'PHNEPHNE', id = JSON.stringify({ id: phone, refresh: 'R' + phone }), digest = async x => crypto.subtle.digest('SHA-256', new TextEncoder().encode(x));
   api(phone, 'PUT', 'codes/ASHAASHA', phone); api(phone, 'POST', '', { [`box/${phone}/${priya}`]: bond('Priya', 'sent'), [`box/${priya}/${phone}`]: bond('Asha', 'got') }, 'PATCH');
   api(priya, 'POST', '', { [`box/${phone}/${priya}`]: bond('Priya', 'friends'), [`box/${priya}/${phone}`]: bond('Asha', 'friends') }, 'PATCH');
@@ -213,9 +224,9 @@ try {
     const m = JSON.parse(fs.readFileSync(inside + '/manifest.json')); m.version = version; fs.writeFileSync(inside + '/manifest.json', JSON.stringify(m)); fs.writeFileSync(inside + '/lists/new.txt', 'new ' + version + more);
     execFileSync('zip', ['-qr', zip, 'DSA Everyday Browser'], { cwd: tmp }); return fs.readFileSync(zip);
   };
-  const sha = createHash('sha256').update(fake.files['DSA-Everyday-Browser.zip'] = pack('1.2')).digest('hex');
-  fake.files['latest-browser.txt'] = `1.2\n${sha}\nSomething new.\n`;
-  await ask({ what: 'newest', now: true }); ok('a new version is offered', await sees(set, 'Version 1.2 is ready'), await set.text());
+  const sha = createHash('sha256').update(fake.files['DSA-Everyday-Browser.zip'] = pack('9.9')).digest('hex');
+  fake.files['latest-browser.txt'] = `9.9\n${sha}\nSomething new.\n`;
+  await ask({ what: 'newest', now: true }); ok('a new version is offered', await sees(set, 'Version 9.9 is ready'), await set.text());
   await set.run(`location.hash='update'`); await sees(set, 'Update now'); await shot(set, 'update.png');
   const install = (latest, dir) => set.run(`import('./update.js').then(u => {
     const disk = (how, name, body) => fetch('https://api.github.com/disk?' + new URLSearchParams({ how, file: ${JSON.stringify(dir)} + '/' + name }), { method: 'POST', body });
@@ -224,17 +235,17 @@ try {
     return u.install(${JSON.stringify(latest)}, async () => folder(''));
   })`);
   const copy = tmp + '/DSA Everyday Browser';
-  ok('the wrong folder is refused', (await install({ version: '1.2', sha }, copy)).startsWith('That isn’t the folder')); ok('and left as it was', !fs.existsSync(copy + '/folder-check.txt'));
-  ok('a file that doesn’t match is refused', (await install({ version: '1.2', sha: '0'.repeat(64) }, extension)).startsWith('GitHub isn’t handing out')); ok('and nothing is changed', !fs.existsSync(extension + '/lists/new.txt'));
+  ok('the wrong folder is refused', (await install({ version: '9.9', sha }, copy)).startsWith('That isn’t the folder')); ok('and left as it was', !fs.existsSync(copy + '/folder-check.txt'));
+  ok('a file that doesn’t match is refused', (await install({ version: '9.9', sha: '0'.repeat(64) }, extension)).startsWith('GitHub isn’t handing out')); ok('and nothing is changed', !fs.existsSync(extension + '/lists/new.txt'));
   // Chrome only runs extensions from a folder in developer mode, which everyone who installed this has on.
   const own = await tab('chrome://extensions'); await until(() => own.run('!!chrome.developerPrivate')); await own.run('chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })');
   const before = await run(w, `chrome.storage.local.get(['username','state'])`);
-  install({ version: '1.2', sha }, extension).catch(() => {});
-  ok('the new files are in the folder', await until(async () => JSON.parse(fs.readFileSync(extension + '/manifest.json')).version === '1.2' && fs.readFileSync(extension + '/lists/new.txt', 'utf8') === 'new 1.2', 8000));
+  install({ version: '9.9', sha }, extension).catch(() => {});
+  ok('the new files are in the folder', await until(async () => JSON.parse(fs.readFileSync(extension + '/manifest.json')).version === '9.9' && fs.readFileSync(extension + '/lists/new.txt', 'utf8') === 'new 9.9', 8000));
   const again = await until(async () => { const { targetInfos } = await send('Target.getTargets'); return targetInfos.find(x => x.url.endsWith('/app.html') && x.targetId !== set.id); }, 8000);
   ok('it restarts and opens again', !!again);
   const s2 = again && (await send('Target.attachToTarget', { targetId: again.targetId, flatten: true })).sessionId;
-  ok('as the new version, with everything kept', await until(async () => await run(s2, 'chrome.runtime.getManifest().version') === '1.2' && JSON.stringify(await run(s2, `chrome.storage.local.get(['username','state'])`)) === JSON.stringify(before), 5000));
+  ok('as the new version, with everything kept', await until(async () => await run(s2, 'chrome.runtime.getManifest().version') === '9.9' && JSON.stringify(await run(s2, `chrome.storage.local.get(['username','state'])`)) === JSON.stringify(before), 5000));
 
   ok('nothing went wrong in the background', problems.length === 0, problems.join('\n'));
 } catch (e) { failed++; console.log('STOPPED', e, problems); } finally { chrome.kill(); server.close(); await wait(400); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); }
