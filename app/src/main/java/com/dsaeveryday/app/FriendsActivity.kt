@@ -27,7 +27,7 @@ class FriendsActivity : Activity() {
         render()
         val shown = store.circle
         // Redrawn only for news, or a tap at that moment would be lost.
-        if (store.friendCode.isNotEmpty()) online({ Friends.sync(this) }) { if (!working && store.circle != shown) render() }
+        if (store.friendCode.isNotEmpty() || store.sharing) online({ Friends.sync(this) }) { if (!working && store.circle != shown) render() }
     }
 
     /** One thing at a time. The page dims meanwhile. */

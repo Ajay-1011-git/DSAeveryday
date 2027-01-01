@@ -74,7 +74,7 @@ object Friends {
     /** No letters or digits that look alike. */
     private const val LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
     private const val APK = "https://github.com/Ajay-1011-git/DSAeveryday/raw/main/DSA-Everyday.apk"
-    private val NOW = JSONObject().put(".sv", "timestamp")
+    val NOW: JSONObject = JSONObject().put(".sv", "timestamp")
 
     fun cleanCode(typed: String) = typed.uppercase().filter { it in LETTERS }
     fun showCode(code: String) = code.chunked(4).joinToString("-")
@@ -88,7 +88,7 @@ object Friends {
         val store = Store.get(ctx)
         val me = store.account ?: Cloud.signUp().also { store.account = it }
         for (attempt in 1..5) {
-            val code = List(8) { LETTERS[random.nextInt(LETTERS.length)] }.joinToString("")
+            val code = newCode()
             try {
                 Cloud.put(me, "codes/$code", JSONObject.quote(me.id))
             } catch (e: Cloud.Refused) {
@@ -104,6 +104,7 @@ object Friends {
         }
     }
     private val random = java.security.SecureRandom()
+    fun newCode() = List(8) { LETTERS[random.nextInt(LETTERS.length)] }.joinToString("")
 
     /** Removes everything of yours that is online. */
     fun leave(ctx: Context) {
@@ -113,6 +114,13 @@ object Friends {
         val c = store.circle
         runCatching { Cloud.put(me, "names/${me.id}", "null") }
         Cloud.change(me, mapOf("codes/${store.friendCode}" to null) + c.friends.flatMap { gone(me, it.id) })
+        // The browser still needs the account for everything else.
+        if (store.sharing) {
+            store.friendCode = ""
+            store.namePublished = false
+            store.changeCircle { Circle() }
+            return Share.sync(ctx)
+        }
         Cloud.delete(me)
         forget(store)
     }
@@ -122,6 +130,7 @@ object Friends {
         store.friendCode = ""
         store.namePublished = false
         store.changeCircle { Circle() }
+        Share.stop(store)
     }
 
     // Friend requests
@@ -239,9 +248,11 @@ object Friends {
 
     /** Called again and again while the screen is on. Looks every two minutes, and more often while you wait for an answer. */
     fun poll(ctx: Context, now: Long) {
-        if (now - polledAt < 20_000 && polledAt != 0L) return
         val store = Store.get(ctx)
-        if (store.friendCode.isEmpty() || now - polledAt < 120_000 && polledAt != 0L && store.circle.mine == null) return
+        // A change made here reaches the browser within seconds.
+        val news = store.sharing && store.dirty
+        if (now - polledAt < (if (news) 3_000 else 20_000) && polledAt != 0L) return
+        if (store.friendCode.isEmpty() && !store.sharing || !news && now - polledAt < 120_000 && polledAt != 0L && store.circle.mine == null) return
         polledAt = now
         if (busy.compareAndSet(false, true)) thread { try { quietly(ctx) } finally { busy.set(false) } }
     }
@@ -252,8 +263,11 @@ object Friends {
     @Synchronized
     fun sync(ctx: Context) {
         val store = Store.get(ctx)
-        if (!Cloud.on || store.friendCode.isEmpty()) return
+        if (!Cloud.on) return
         val me = store.account ?: return
+        // First, so an answer the browser has already dealt with isn't mistaken for a request taken back.
+        Share.sync(ctx)
+        if (store.friendCode.isEmpty()) return
         publishName(store, me)
         val old = store.circle
         val friends: List<Friend>
@@ -286,8 +300,9 @@ object Friends {
             }
         }
         if (store.firstPartner == null) fresh.partner?.let { store.firstPartner = it.id }
-        // Saved before it is cleared online, so an answer can't get lost in between.
+        // Saved before it is cleared online, here and for the browser, so an answer can't get lost in between.
         store.changeCircle { if (it.mine == mine) fresh else fresh.copy(mine = it.mine) }
+        if (mine != null && fresh.mine == null) Share.sync(ctx)
         if (mine != null && fresh.mine == null) runCatching { Cloud.put(me, "asks/${mine.id}/${me.id}", "null") }
         if (news.any { it is News.Answered && it.yes }) ProgressWidget.refresh(ctx)
         news.forEach { tell(ctx, it) }

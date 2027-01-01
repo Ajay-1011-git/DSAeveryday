@@ -219,6 +219,7 @@ class MainActivity : Activity() {
             row("Apps lock again at", clock(store.dayStartHour * 60)) { pickDayStart() },
             row("Time off", timeOff()) { startActivity(Intent(this, BreakActivity::class.java)) },
             row("Partner", store.circle.run { partner?.name ?: if (mustChoose) "choose one" else "none yet" }) { startActivity(Intent(this, FriendsActivity::class.java)) },
+            row("Browser", if (store.browserLinked) "linked" else "not linked") { linkBrowser(::render) },
             row("Daily reminder", if (notify) clock(store.reminder) else "off") { if (notify) pickReminder(store, ::render) else askNotifications(store) },
             row("LeetCode username", store.username) { if (store.mayRelax()) askUsername() else cantRelax() },
             line(
