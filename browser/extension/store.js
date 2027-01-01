@@ -7,6 +7,12 @@ const DEFAULTS = {
   sites: SITES.filter(s => s.on).map(s => s.host), state: FRESH,
   /** Whether the sites are blocked at this moment. Written only after the browser's rules have changed, so a page can trust it. */
   closed: false,
+  // Partners. The account is made when someone starts using them, or comes from the phone.
+  account: null, friendName: '', friendCode: '', friends: [], asks: [], mine: null, refusedBy: null, refusedOn: null, firstPartner: null,
+  /** Whether a phone is linked, and what both last agreed on. */
+  browser: false, sharedBase: '', sharedRev: 0,
+  /** A newer version that is ready, {version, sha, news}, and the day "later" was chosen. */
+  update: null, updateChecked: 0, updateLater: '',
 };
 
 const lists = {};
@@ -22,11 +28,14 @@ export const now = () => Date.now() / 1000;
 /** Settings and progress, with the rules that follow from them. */
 export async function load() {
   const d = await chrome.storage.local.get(DEFAULTS);
+  // Parts that came with a later version are missing in older data.
+  d.state = { ...FRESH, ...d.state };
   d.goal = Goal.on(d.goals, dayOf(now(), d.dayStart));
   d.rules = new Rules(await problems(d.list), d);
   /** Nothing is blocked until there is an account to check, so setup can never trap you. */
   d.ready = d.username !== '';
   d.locked = d.ready && d.rules.locked(d.state, now());
+  d.off = d.ready ? d.rules.breakToday(d.state, now()) : null;
   /** Rules can always be made stricter. They can only be relaxed before setup or once today is done. */
   d.mayRelax = !d.ready || d.rules.done(d.state, now());
   return d;
