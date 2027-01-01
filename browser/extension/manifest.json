@@ -1,0 +1,70 @@
+{
+  "manifest_version": 3,
+  "name": "DSA Everyday",
+  "version": "1.0",
+  "description": "Blocks distracting sites until LeetCode shows you've solved today's problems.",
+  "minimum_chrome_version": "120",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "options_page": "settings.html",
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "*://*.leetcode.com/*",
+    "*://*.instagram.com/*",
+    "*://*.youtube.com/*",
+    "*://*.youtu.be/*",
+    "*://*.facebook.com/*",
+    "*://*.fb.watch/*",
+    "*://*.x.com/*",
+    "*://*.twitter.com/*",
+    "*://*.reddit.com/*",
+    "*://*.redd.it/*",
+    "*://*.tiktok.com/*",
+    "*://*.snapchat.com/*",
+    "*://*.threads.com/*",
+    "*://*.threads.net/*",
+    "*://*.pinterest.com/*",
+    "*://*.tumblr.com/*",
+    "*://*.bsky.app/*",
+    "*://*.sharechat.com/*",
+    "*://*.discord.com/*",
+    "*://*.linkedin.com/*",
+    "*://*.twitch.tv/*",
+    "*://*.quora.com/*",
+    "*://*.netflix.com/*",
+    "*://*.primevideo.com/*",
+    "*://*.hotstar.com/*"
+  ],
+  "optional_host_permissions": [
+    "*://*/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "blocked.html"
+      ],
+      "matches": [
+        "*://*/*"
+      ]
+    }
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA05QBFL6dQGknna57og+ok0m3u3sSH2IZ7aXplnyxT1y4oH7orWt9S5kNLwFmCRD0yrnqeDoHCH9xGkpr5Qq+aWCX2dINDyh6yr0rRCfrBLfJGg32VmAsJ1KSVChQYyWdoxZ3nH/yw9z497kRPYc5FuK7zWcpsEqj1pZUnlCTZ9ry3L4H8oNzKJhpfEQIqqj3Wjrlou6M+/R2Xa+Bpz/7ZrjsDP9flOJcQst8JGM00apVMX7WPncw/jFsCh2qMkYU6jG+kNBajk7m942yKQeN4/Alx1z4z0kGJcxYKpMb9q+EaWrBoxL1CUo+aalV2+tLNw3GKSoRka5qEdHqAGXvDQIDAQAB",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; frame-ancestors 'none'"
+  }
+}
