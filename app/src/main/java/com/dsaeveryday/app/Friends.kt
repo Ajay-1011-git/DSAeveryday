@@ -51,6 +51,17 @@ data class Circle(
     fun askable(today: LocalDate, first: String?, dayOf: (Long) -> LocalDate) =
         partner?.takeIf { (it.id == first || dayOf(it.since) < today) && (refusedOn != today || it.id == refusedBy) }
 
+    /** With no partner to ask, a few days off can be taken alone. Not on the day of a no or of ending with someone, or that would be the way around them. */
+    fun mayTakeAlone(today: LocalDate) = real.isEmpty() && refusedOn != today
+
+    /** After removing [ids] yourself. Ending with your partner counts like their no: today, only they could change it. */
+    fun without(ids: Collection<String>, today: LocalDate): Circle {
+        val rest = copy(friends = friends.filter { it.id !in ids })
+        return if (real.isEmpty() || rest.real.isNotEmpty()) rest else rest.copy(refusedBy = real.first().id, refusedOn = today)
+    }
+    /** After leaving altogether. */
+    fun left(today: LocalDate) = without(friends.map { it.id }, today).run { Circle(refusedBy = refusedBy, refusedOn = refusedOn) }
+
     /** What to tell about when [new] replaces this. */
     fun news(new: Circle): List<News> =
         new.asks.filter { a -> asks.none { it.id == a.id && it.from == a.from && it.days == a.days } }.map(News::Wants) +
@@ -118,7 +129,7 @@ object Friends {
         if (store.sharing) {
             store.friendCode = ""
             store.namePublished = false
-            store.changeCircle { Circle() }
+            store.changeCircle { it.left(store.rules.day(Store.now())) }
             return Share.sync(ctx)
         }
         Cloud.delete(me)
@@ -129,7 +140,7 @@ object Friends {
         store.account = null
         store.friendCode = ""
         store.namePublished = false
-        store.changeCircle { Circle() }
+        store.changeCircle { it.left(store.rules.day(Store.now())) }
         Share.stop(store)
     }
 
@@ -188,7 +199,7 @@ object Friends {
         Cloud.change(me, ids.flatMap { gone(me, it) }.toMap())
         store.circle.friends.filter { it.id in ids }.forEach { settled(ctx, it.name) }
         // Before the sync, so it isn't reported as news.
-        store.changeCircle { c -> c.copy(friends = c.friends.filter { it.id !in ids }) }
+        store.changeCircle { it.without(ids, store.rules.day(Store.now())) }
         sync(ctx)
     }
 
@@ -316,7 +327,7 @@ object Friends {
     }
 
     private const val WANTS = 10
-    private const val OTHER = 11
+    const val OTHER = 11
 
     private fun tell(ctx: Context, n: News) {
         val (title, body) = when (n) {
@@ -333,7 +344,8 @@ object Friends {
     }
 
     fun tellFreeCareEnded(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
-        .notify("ended", OTHER, note(ctx, "Your days off need a yes", "Ask your partner to continue them, today included.", timeOff = true))
+        .notify("ended", OTHER, if (Store.get(ctx).circle.real.isEmpty()) note(ctx, "Your days off have ended", "You can take ${Rules.ALONE} in any 30 days. A partner can approve more.", timeOff = true)
+            else note(ctx, "Your days off need a yes", "Ask your partner to continue them, today included.", timeOff = true))
 
     private fun note(ctx: Context, title: String, body: String, timeOff: Boolean): android.app.Notification {
         val to = if (timeOff) BreakActivity::class.java else FriendsActivity::class.java

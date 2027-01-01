@@ -54,4 +54,23 @@ class CircleTest {
     }
 
     @Test fun `a request covers its last day`() = assertEquals(day(7), ask.to)
+
+    @Test fun `days off alone only without a partner`() {
+        assertTrue(Circle().mayTakeAlone(day(5)))
+        assertTrue(Circle(listOf(priya.copy(bond = Bond.SENT))).mayTakeAlone(day(5)))
+        assertFalse(Circle(listOf(priya)).mayTakeAlone(day(5)))
+        assertFalse(Circle(listOf(priya, rahul)).mayTakeAlone(day(5)))
+    }
+
+    @Test fun `ending with a partner doesn't open days off the same day`() {
+        for (c in listOf(Circle(listOf(priya)).without(listOf("p"), day(5)), Circle(listOf(priya)).left(day(5)))) {
+            assertFalse(c.mayTakeAlone(day(5)))
+            assertTrue(c.mayTakeAlone(day(6)))
+        }
+        // Taking back a request, or choosing between several, isn't ending with anyone.
+        assertTrue(Circle(listOf(priya.copy(bond = Bond.SENT))).without(listOf("p"), day(5)).mayTakeAlone(day(5)))
+        assertNull(Circle(listOf(priya, rahul)).without(listOf("p"), day(5)).refusedOn)
+        // Coming back to the same partner lets them approve at once.
+        assertEquals(priya, Circle(listOf(priya)).without(listOf("p"), day(5)).copy(friends = listOf(priya)).ask(5, first = "p"))
+    }
 }
