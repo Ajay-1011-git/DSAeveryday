@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>DSA Everyday</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="style.css">
+<style>
+  body { --gap: clamp(28px, 3.4vw, 56px); min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+  nav { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2px; padding: 28px 14px 20px; background: var(--ink); border-right: 1px solid var(--line); }
+  nav .brand { padding: 0 12px; margin-bottom: 28px; }
+  nav a:not(.brand) { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--mist); text-decoration: none; }
+  nav a:not(.brand):hover { background: var(--obsidian); }
+  nav a[aria-current] { background: var(--bone) !important; color: var(--ground); font-weight: 500; }
+  nav a span { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ash); } nav a[aria-current] span { color: #5b564b; }
+  nav a .news { padding: 1px 7px; border-radius: 9px; background: var(--sun); color: var(--canvas) !important; }
+  nav .mono.foot { margin-top: auto; padding: 0 12px; color: var(--ash); }
+
+  /* Pages start at the same left edge and use the whole width */
+  #page { padding: var(--gap); }
+  #page > header { margin-bottom: 36px; }
+  #page > header h1 { font-size: clamp(40px, 3.6vw, 56px); }
+  #page > header p { margin-top: 12px; font-size: 18px; max-width: 62ch; }
+  #page > .offer { margin-bottom: 16px; }
+  .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+  .columns > .card { display: flex; flex-direction: column; } .columns > .card > .keys, .columns > .card > form { margin-top: auto; padding-top: 24px; }
+  .stack { display: grid; gap: 16px; align-content: start; }
+  .error { color: #FF8266; margin-top: 12px; } .error:empty { display: none; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; } form input { flex: 1 1 180px; }
+  .name { font-size: clamp(36px, 3.4vw, 52px); line-height: 1.1; margin: 4px 0 12px; overflow-wrap: anywhere; }
+  .after { margin-top: 20px; display: flex; align-items: center; justify-content: space-between; gap: 24px; } .after p { max-width: 76ch; }
+
+  /* Today and setup: words on the left, the quilt to the edge of the window */
+  .split #page { padding: 0; display: grid; grid-template-columns: minmax(440px, 5fr) 6fr; background: var(--ground); }
+  .split .words { display: flex; flex-direction: column; min-height: 100vh; padding: var(--gap); }
+  .split .words h1 { font-size: clamp(56px, 6vw, 104px); margin-top: auto; padding-top: 32px; }
+  .split .words h1 + p { margin: 16px 0 32px; font-size: 18px; }
+  .split .words .card { margin-bottom: 8px; } .split .words .keys { margin-top: 0; }
+  .split canvas { position: sticky; top: 0; width: 100%; height: 100vh; }
+  .facts { display: flex; gap: 40px; margin-top: 28px; } .facts b { display: block; font-size: 26px; font-weight: 400; line-height: 1.2; } .facts span { font-size: 14px; color: var(--ash); }
+  #status { min-height: 24px; margin-top: 16px; }
+
+  .rows { border-top: 1px solid var(--line); }
+  .rows > section { display: grid; grid-template-columns: minmax(200px, 5fr) 7fr; gap: 16px 48px; align-items: center; padding: 26px 0; border-bottom: 1px solid var(--line); }
+  .rows form, .rows .options { margin-top: 0; } .rows select { width: 100%; }
+  .options { display: grid; gap: 8px; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); }
+  .options label { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px; border-radius: 8px; background: var(--obsidian); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); cursor: pointer; transition: background .12s; }
+  .options label:hover { background: var(--graphite); }
+  .options input { position: absolute; opacity: 0; }
+  .options label:has(:checked) { background: var(--bone); color: var(--ground); }
+  .options label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+  .options span { min-width: 0; overflow-wrap: anywhere; }
+  .options small { display: block; font-size: 14px; color: var(--ash); } .options :checked ~ span small { color: #5b564b; }
+  .numbers label { justify-content: center; font-size: 20px; }
+  .sites { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .sites label::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #77787a; }
+  .sites label:has(:checked)::before { background: var(--sun); box-shadow: none; }
+  #sites form { max-width: 560px; margin: 0; } #sites .options { margin-top: 20px; }
+  .switch { justify-self: end; }
+  .three > * { flex-basis: 110px; }
+  .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .dates label { display: grid; gap: 6px; font-size: 14px; color: var(--ash); } form .dates { flex: 1 1 100%; }
+
+  .setup { grid-template-columns: minmax(360px, 5fr) 7fr; }
+  .setup aside { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--ground); }
+  .setup aside canvas { flex: 1; width: 100%; min-height: 0; } .setup aside div { padding: var(--gap); }
+  .setup aside h1 { font-size: clamp(40px, 4.4vw, 72px); margin-top: 40px; } .setup aside p { margin-top: 16px; font-size: 18px; }
+  .setup #page > button { width: 100%; min-height: 56px; margin-top: 28px; font-size: 17px; }
+  .setup .rows > section { grid-template-columns: 1fr; } .setup .rows { border: 0; margin-top: -26px; } .setup .rows > section:last-child { border: 0; padding-bottom: 0; }
+  @media (max-width: 1080px) { .columns { grid-template-columns: 1fr; } .rows > section { grid-template-columns: 1fr; } .split #page { grid-template-columns: 1fr; } .split canvas { display: none; } .switch { justify-self: start; } }
+  @media (max-width: 760px) { body, .setup { display: block; } nav, .setup aside { position: static; height: auto; } .setup aside canvas { height: 160px; flex: none; } nav .foot { display: none; } }
+</style>
+<body></body>
+<script type="module" src="app.js"></script>
+</html>
