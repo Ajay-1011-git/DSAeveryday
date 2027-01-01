@@ -56,7 +56,7 @@ class FriendsActivity : Activity() {
             c.sent?.let { add(sentCard(it)) }
             add(code(c))
         }
-        page.addView(text("Your partner sees you as ${store.friendName}, the days off you ask for, and how many you've had in the last 30 days. Your problems and blocked apps stay on this phone.", 14f, R.color.ash).top(16))
+        page.addView(text("Your partner sees you as ${store.friendName}, the days off you ask for, and how many you've had in the last 30 days. Your problems and blocked apps stay private.", 14f, R.color.ash).top(16))
         page.addView(button("Stop using this", primary = false) { leave() }.top(20))
     }
 
