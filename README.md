@@ -2,6 +2,8 @@
 
 An Android app that keeps your social apps, and any others you choose, locked until LeetCode shows you've solved today's problems. It works with the NeetCode 150 and the NeetCode 250.
 
+There's also a [browser extension](#browser-extension) that does the same for websites on your computer.
+
 ## Get the app
 
 [**Download the latest version**](https://github.com/Ajay-1011-git/DSAeveryday/raw/main/DSA-Everyday.apk). It's about 0.2 MB and runs on Android 8 and newer.
@@ -71,6 +73,29 @@ Partners approve each other's days off, so nobody can give them to themselves. E
 
 Your name, partner code, partner and requests are kept in a Firebase database. Someone with your code can see your name; everything else is readable only by you and the person it concerns. There's no email or password. **Stop using this** deletes all of it.
 
+## Browser extension
+
+Blocks Instagram, YouTube, Reddit and other sites on your computer until today's problems are solved. It works in Chrome, Brave, Edge and other browsers built on Chromium, but not in Safari or Firefox.
+
+1. [**Download the extension**](https://github.com/Ajay-1011-git/DSAeveryday/raw/main/DSA-Everyday-Browser.zip) and unzip it. Keep the folder somewhere it can stay, because the browser runs it from there.
+2. Open `chrome://extensions` (in Brave `brave://extensions`) and turn on **Developer mode** at the top right.
+3. Click **Load unpacked** and choose the **DSA Everyday Browser** folder.
+4. The setup page opens. Enter your LeetCode username, choose your list, goal and sites, and click **Start blocking**.
+
+If you're signed in to LeetCode in that browser, your username is filled in and everything you've already solved is ticked off.
+
+**What's the same as in the app:** the daily goal, the 6 am start, two repeats a week, two 15-minute passes a week, skipping, and rules that only get easier once today is done.
+
+**What's different:**
+
+- It keeps its own settings and its own two passes, and doesn't know about trips or days off in the app.
+- Add any other site in the settings. Mail, search, WhatsApp, banks, government and college sites can't be blocked.
+- Signing in to other sites with Google, Facebook or X still works, and so do Facebook messages and the videos inside NeetCode's own pages.
+- Private windows aren't blocked unless you turn on **Allow in Incognito** in the extension's details.
+- It doesn't update by itself. Download it again, replace the folder's contents and click the reload arrow on the extensions page. Your progress is kept.
+
+It reads your public solutions from LeetCode and sends nothing anywhere else.
+
 ## Lock and home screen
 
 **Lock and home screen** in the app sets a wallpaper that changes as you solve. Choose from six styles:
@@ -95,6 +120,14 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleRelea
 ```
 
 This also refreshes `DSA-Everyday.apk` and `latest.txt`. To release a new version, raise `versionCode` and `versionName` and write `whatsNew` in `app/build.gradle.kts`, rebuild, and push both files together. Installed apps look every six hours, and whenever the app is opened.
+
+The extension is in `browser/extension`. Test it with the first two commands, the second one in a real Chromium with a pretend internet, and refresh the download with the third:
+
+```bash
+node --test browser/test/*.test.mjs
+CHROME="/path/to/Chrome for Testing" node browser/test/live.mjs
+browser/zip.sh
+```
 
 Partners need a free Firebase project. Without one the app still builds, only without partners. To use your own:
 
