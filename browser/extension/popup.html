@@ -10,8 +10,10 @@
   h1 { font-size: 32px; }
   h1 + p { margin-top: 6px; }
   .problem { margin-top: 18px; }
-  .keys { display: grid; gap: 8px; margin-top: 8px; }
+  .keys { margin-top: 8px; }
+  h1 + p + .keys { margin-top: 18px; }
   .line { margin-top: 14px; }
+  .plain { min-height: 0; padding: 4px 0; background: none; box-shadow: none; font-weight: 400; text-decoration: underline; }
 </style>
 <canvas id="quilt" aria-hidden="true"></canvas>
 <main id="main"></main>
