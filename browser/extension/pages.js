@@ -176,7 +176,7 @@ export function settings(d, draw) {
       ? button('Unlink', async e => { const b = e.currentTarget; if (await sure('Unlink your phone?', 'Your progress and settings stay on both. Your partner stays on the phone, and days off approved there no longer open sites here.', 'Unlink')) act(draw, 'link', 'unlink')(b); })
       : form(b => act(draw, 'link', 'link', () => ({ code: document.getElementById('link').value }))(b), input('link', { placeholder: 'Code from your phone', ariaLabel: 'Code from your phone' }), el('button', {}, 'Link')), 'link'),
     row('Version', `This is ${chrome.runtime.getManifest().version}.${d.update ? ` ${d.update.version} is ready.` : ' New versions are offered here.'}`, d.update ? el('a', { className: 'button main', href: '#update' }, `Update to ${d.update.version}`)
-      : button('Look for updates', async e => { const b = e.currentTarget; b.disabled = true; await ask('newest', { now: true }); b.textContent = 'You have the newest version'; })))];
+      : button('Look for updates', async e => { const b = e.currentTarget; b.disabled = true; const { error } = await ask('newest', { now: true }); b.textContent = error ? 'GitHub can’t be reached' : 'You have the newest version'; })))];
 }
 
 // Updating
