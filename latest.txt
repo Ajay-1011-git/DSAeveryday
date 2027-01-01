@@ -1,4 +1,4 @@
-21
-2.4.1
-8c5cb8aadf3eaeee832c64cb61daaa3d679fd8fdf8e91b8d62b840089608905c
-Everyone now has one partner, shown by name. Days off started in an old version need your partner's yes to continue, today included.
+22
+2.5
+04f645f436e5a8c50f3fb653255b9686027ff54f9837c092e7e17104d35e9ae1
+You can now link the browser extension on your computer. Your partner, days off, trips, passes and progress are then the same on both.
