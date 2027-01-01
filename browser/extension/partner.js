@@ -10,11 +10,16 @@ const NOW = { '.sv': 'timestamp' };
 export class Problem extends Error {}
 const box = (name, state) => ({ name, state, since: NOW });
 const gone = (me, id) => Object.fromEntries([`box/${me.id}/${id}`, `box/${id}/${me.id}`, `asks/${me.id}/${id}`, `asks/${id}/${me.id}`].map(k => [k, null]));
-const NOBODY = { friendCode: '', friends: [], asks: [], mine: null, refusedBy: null, refusedOn: null };
+const NOBODY = { friendCode: '', friends: [], asks: [], mine: null };
 
 export const real = d => d.friends.filter(f => f.bond === 'friends');
 /** Each person has one. Null as well while an older version of the app has left several to choose from. */
 export const partner = d => real(d).length === 1 ? real(d)[0] : null;
+
+/** With no partner to ask, a few days off can be taken alone. Not on the day of a no or of ending with someone, or that would be the way around them. */
+export const mayTakeAlone = (d, t = now()) => !real(d).length && d.refusedOn !== d.rules.day(t);
+/** Ending with your partner counts like their no: today, only they could change it. `rest` is who stays. */
+const ended = (d, rest = []) => real(d).length && !rest.some(f => f.bond === 'friends') ? { refusedBy: real(d)[0].id, refusedOn: d.rules.day(now()) } : {};
 
 /**
  * The partner, if they may be asked today. The first one can approve at once. A later one can't until the next day, so
@@ -54,7 +59,7 @@ export async function unlink() {
   await stop();
 }
 /** The phone keeps the partner. Progress and settings stay here too. */
-const stop = () => save({ account: null, browser: false, sharedBase: '', sharedRev: 0, ...NOBODY });
+async function stop() { await save({ account: null, browser: false, sharedBase: '', sharedRev: 0, ...NOBODY, ...ended(await load()) }); }
 
 /** Brings phone and browser to the same point. Whoever saves second starts over with the other's changes. */
 async function share() {
@@ -104,7 +109,7 @@ export async function leave() {
   const d = await load();
   await cloud.put(d.account, 'names/' + d.account.id, null).catch(() => {});
   await cloud.change(d.account, Object.assign({ ['codes/' + d.friendCode]: null }, ...d.friends.map(f => gone(d.account, f.id))));
-  await save(NOBODY);
+  await save({ ...NOBODY, ...ended(d) });
   // A linked phone still needs the account for everything else.
   if (d.browser) return share();
   await cloud.remove(d.account);
@@ -146,11 +151,19 @@ export async function remove(ids) {
   const d = await load();
   await cloud.change(d.account, Object.assign({}, ...ids.map(id => gone(d.account, id))));
   // Before the sync, so it isn't reported as news.
-  await save({ friends: d.friends.filter(f => !ids.includes(f.id)) });
+  const friends = d.friends.filter(f => !ids.includes(f.id));
+  await save({ friends, ...ended(d, friends) });
   await sync();
 }
 
 // Days off
+
+/** Without a partner. */
+export async function takeDays(days) {
+  const d = await load(), t = now();
+  if (!mayTakeAlone(d, t)) throw new Problem(real(d).length ? 'Your partner decides about days off.' : 'You can take days yourself from tomorrow.');
+  await save({ state: d.rules.takeAlone(d.state, days, t) });
+}
 
 export async function askDays(days) {
   await sync();

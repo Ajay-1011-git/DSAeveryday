@@ -190,6 +190,8 @@ const actions = {
   planTrip: ({ from, to }) => state((s, rules) => rules.planTrip(s, from, to, now())),
   cancelTrip: () => state((s, rules) => rules.cancelTrip(s, now())),
   endBreak: () => state((s, rules) => rules.endBreak(s, now())),
+  // The phone may have a partner or days off this browser hasn't heard of yet.
+  takeDays: ({ days }) => online(async () => { await quietly(); await partner.takeDays(days); }),
   askDays: ({ days }) => online(() => partner.askDays(days)),
   cancelAsk: () => online(partner.cancelAsk),
 

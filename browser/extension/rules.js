@@ -4,6 +4,8 @@
 export const WEEKLY_REDOS = 2, WEEKLY_PASSES = 2, PASS_MINUTES = 15;
 /** Catching up never asks for more than MOST_A_DAY. LONGEST_CARE is the most days off one request can ask for. */
 export const MOST_A_DAY = 4, LONGEST_TRIP = 14, LONGEST_CARE = 5;
+/** Days off in any 30 that someone without a partner can take without asking anyone. */
+export const ALONE = 3;
 
 /**
  * `breaks` are days without a goal, {from, to, why, packed}, both ends included, oldest first. A TRIP is planned ahead and
@@ -157,10 +159,22 @@ export class Rules {
   /** More days can be asked for once the ones already agreed to are nearly over. */
   canAskCare(s, now) { return this.careFrom(s, now) <= addDays(this.day(now), 2); }
 
-  /** A partner said yes. Counts from the day it was asked for, so a late answer still saves the streak. Safe to call twice. */
+  /** Days off someone without a partner can still take, counting those a partner agreed to. */
+  aloneLeft(s, now) { return Math.max(0, ALONE - this.careTaken(s, now)); }
+  takeAlone(s, days, now) {
+    const n = Math.min(days, this.aloneLeft(s, now));
+    return n < 1 || !this.canAskCare(s, now) ? s : this.takeCare(s, this.careFrom(s, now), n);
+  }
+
+  /**
+   * A partner said yes. Counts from the day it was asked for, so a late answer still saves the streak.
+   * Days that follow on from others off join them, so they end together. Safe to call twice.
+   */
   takeCare(s, from, days) {
     const to = addDays(from, Math.min(LONGEST_CARE, Math.max(1, days)) - 1);
-    return s.breaks.some(b => b.why === 'CARE' && b.from === from && b.to === to) ? s : { ...s, breaks: [...s.breaks, { from, to, why: 'CARE', packed: 0 }] };
+    if (Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => this.breakOn(s, addDays(from, i))).every(b => b?.why === 'CARE')) return s;
+    const before = s.breaks.find(b => b.why === 'CARE' && b.to === addDays(from, -1));
+    return { ...s, breaks: [...s.breaks.filter(b => b !== before), { from: before?.from ?? from, to, why: 'CARE', packed: 0 }] };
   }
   /** Days off agreed to in the last 30 days, shown to the partner who decides. */
   careTaken(s, now) {

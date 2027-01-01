@@ -167,3 +167,14 @@ test('days off on a trip are free', () => {
   const s = r.takeCare(solve(r.planTrip(started, jan(5), jan(9), on27(4)), 3, 4), jan(6), 3);
   equal(r.breakToday(s, on27(7)).why, 'CARE'); equal(r.owed(s), 2); equal(r.breakToday(s, on27(9)).why, 'TRIP');
 });
+test('three days alone in any thirty', () => {
+  let s = r.takeAlone(started, 2, on27(4)); ok(!r.locked(s, on27(5))); ok(r.locked(s, on27(6))); equal(r.aloneLeft(s, on27(6)), 1);
+  s = r.takeAlone(s, 3, on27(6)); ok(!r.locked(s, on27(6))); ok(r.locked(s, on27(7))); equal(r.takeAlone(s, 1, on27(7)), s); equal(r.aloneLeft(s, on27(31)), 0);
+  equal(r.aloneLeft(r.endBreak(r.takeAlone(started, 3, on27(4)), on27(5)), on27(5)), 2);
+  equal(r.aloneLeft(r.takeCare(started, jan(4), 5), on27(9)), 0);
+  equal(r.aloneLeft(s, on27(4) + 31 * 86400), 2);
+});
+test('added days off join the running ones and end with them', () => {
+  const s = r.takeAlone(r.takeAlone(started, 2, on27(4)), 1, on27(5)); equal(s.breaks.length, 1); equal(s.breaks[0].to, jan(6)); equal(r.takeCare(s, jan(6), 1), s);
+  const back = r.endBreak(s, on27(5)); ok(r.locked(back, on27(5)) && r.locked(back, on27(6)));
+});
