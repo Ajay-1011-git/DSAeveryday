@@ -1,6 +1,6 @@
 #!/bin/sh
 # Packs the extension into the download at the top of the project, and tells installed ones about it in latest-browser.txt.
-# For a new version: raise it in manifest.json and say what's new in whats-new.txt.
+# For a new version: raise it in manifest.json and say what's new in extension/whats-new.txt.
 set -e
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)
@@ -18,5 +18,5 @@ rm -r "$tmp"
 {
   sed -n 's/.*"version": "\(.*\)".*/\1/p' extension/manifest.json
   shasum -a 256 ../DSA-Everyday-Browser.zip | cut -d' ' -f1
-  cat whats-new.txt
+  cat extension/whats-new.txt
 } > ../latest-browser.txt

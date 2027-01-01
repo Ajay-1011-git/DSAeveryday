@@ -131,7 +131,7 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleRelea
 
 This also refreshes `DSA-Everyday.apk` and `latest.txt`. To release a new version, raise `versionCode` and `versionName` and write `whatsNew` in `app/build.gradle.kts`, rebuild, and push both files together. Installed apps look every six hours, and whenever the app is opened.
 
-The extension is in `browser/extension`. Its rules and sharing are copies of `Rules.kt` and `Shared.kt`, so change both. Test it with the first two commands, the second one in a real Chromium with a pretend internet. To release a new version, raise `version` in `manifest.json`, write `browser/whats-new.txt`, run the third, and push `DSA-Everyday-Browser.zip` and `latest-browser.txt` together:
+The extension is in `browser/extension`. Its rules and sharing are copies of `Rules.kt` and `Shared.kt`, so change both. Test it with the first two commands, the second one in a real Chromium with a pretend internet. To release a new version, raise `version` in `manifest.json`, write `browser/extension/whats-new.txt`, run the third, and push `DSA-Everyday-Browser.zip` and `latest-browser.txt` together:
 
 ```bash
 node --test browser/test/*.test.mjs

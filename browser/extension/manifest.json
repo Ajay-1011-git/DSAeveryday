@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DSA Everyday",
-  "version": "1.2",
+  "version": "1.2.1",
   "description": "Blocks distracting sites until LeetCode shows you've solved today's problems.",
   "minimum_chrome_version": "120",
   "icons": {
