@@ -56,20 +56,21 @@ If the lock stops working after a while, the phone's battery saver is probably c
 - Two emergency passes a week, 15 minutes each.
 - Rules can be made stricter any time, but easier only once today is done.
 - **Time off** pauses the goal, the reminders and the streak:
-  - **A few days off:** ask your partner for 1, 3 or 5 days. Until they say yes, the day counts as usual. A yes opens your apps, costs nothing and counts from the day you asked, so a late answer still saves your streak. The first day back asks for one problem.
+  - **A few days off:** without a partner, you can take up to 3 days in any 30 yourself, for when you're unwell or needed at home. With one, ask your partner for 1, 3 or 5 days. Until they say yes, the day counts as usual. A yes opens your apps, costs nothing and counts from the day you asked, so a late answer still saves your streak. The first day back asks for one problem.
   - **Going on a trip:** pick the dates, from tomorrow and up to two weeks. Each day away costs one extra problem. Solve them before you leave, or make them up after, never more than four problems a day.
 - You can switch between the two lists at any time. Solved problems count on both.
 - Seven problems on each list need LeetCode Premium. They're never suggested unless you turn on "I have LeetCode Premium".
 
 ## Partner
 
-Partners approve each other's days off, so nobody can give them to themselves. Each person has one. Open **Partner** in the app, enter your name and send your partner code to someone. They enter it under **Enter their code**, see your name, and you accept their request.
+Partners approve each other's days off. Each person has one. Without a partner you can take 3 days off in any 30 yourself; a partner can approve more. Open **Partner** in the app, enter your name and send your partner code to someone. They enter it under **Enter their code**, see your name, and you accept their request.
 
 - Your first partner can approve at once. If you change partners, the new one can approve from the next day.
 - They see how many days off you've had in the last 30.
 - After a no, you can ask again, but switching partners doesn't help until the next day.
 - The app looks for requests every two minutes while the screen is on, so **Message** your partner if it's urgent.
-- Days off started in version 2.1 or older end when you update, and need your partner's yes to go on.
+- If you end with your partner, or stop using partners, you can take days off yourself from the next day.
+- Days off started in version 2.1 or older need your partner's yes to go on when you update. Without a partner they go on, up to the 3 days.
 
 Your name, partner code, partner and requests are kept in a Firebase database. Someone with your code can see your name; everything else is readable only by you and the person it concerns. There's no email or password. **Stop using this** deletes all of it.
 
@@ -84,7 +85,7 @@ Blocks Instagram, YouTube, Reddit and other sites on your computer until today's
 
 If you're signed in to LeetCode in that browser, your username is filled in and everything you've already solved is ticked off.
 
-It follows the same rules as the app: the daily goal, the 6 am start, repeats, passes, skipping, trips, and days off that only your partner can approve.
+It follows the same rules as the app: the daily goal, the 6 am start, repeats, passes, skipping, trips, and days off.
 
 ### Link your phone
 
