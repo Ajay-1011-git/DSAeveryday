@@ -109,3 +109,61 @@ test('the problem lists are the app’s', () => {
     equal(mine.trim().split('\n').length, n);
   }
 });
+
+// The same cases as the app's BreaksTest, in January 2027.
+const many = Array.from({ length: 60 }, (_, i) => ({ slug: `p${i + 1}` })), of = goal => new Rules(many, { goal }), r = of(3);
+const jan = d => `2027-01-${String(d).padStart(2, '0')}`, on27 = (d, hour = 12) => new Date(2027, 0, d, hour).getTime() / 1000;
+let next = 1;
+const solve = (s, n, d, by = r) => by.apply(s, Array.from({ length: n }, () => sub(`p${next}`, on27(d) + next++)), on27(d, 13));
+
+test('a trip opens the sites only on its own days', () => {
+  const s = r.planTrip(started, jan(5), jan(7), on27(4));
+  deepEqual([[4, 12], [5, 5], [5, 6], [8, 5], [8, 6]].map(([d, h]) => r.locked(s, on27(d, h))), [true, true, false, false, true]);
+  equal(r.planTrip(started, jan(4), jan(7), on27(4)), started, 'not today');
+  equal(r.trip(r.planTrip(started, jan(5), jan(30), on27(4))).to, jan(18), 'two weeks at most');
+});
+test('problems beyond the goal pack the trip', () => {
+  let s = solve(r.planTrip(started, jan(6), jan(8), on27(4)), 3, 4); equal(r.owed(s), 3);
+  s = solve(s, 2, 4); equal(r.owed(s), 1); s = solve(s, 4, 5); equal(r.owed(s), 0); equal(r.goalFor(s, jan(9)), 3);
+});
+test('what wasn’t packed is made up one a day, never more than four', () => {
+  let s = r.planTrip(started, jan(5), jan(6), on27(4)); equal(r.leftToday(s, on27(7)), 4);
+  s = solve(s, 3, 7); ok(r.locked(s, on27(7))); s = solve(s, 1, 7); ok(!r.locked(s, on27(7))); equal(r.owed(s), 1);
+  s = solve(s, 4, 8); equal(r.owed(s), 0); equal(r.leftToday(s, on27(9)), 3);
+  const four = of(4); let f = four.planTrip(started, jan(5), jan(6), on27(4)); equal(four.leftToday(f, on27(7)), 4);
+  f = solve(solve(f, 4, 7, four), 4, 8, four); equal(four.owed(f), 0);
+  equal(r.owed(solve(r.planTrip(started, jan(5), jan(7), on27(4)), 2, 6)), 1, 'solved while away');
+});
+test('checking twice packs once', () => {
+  const s = r.planTrip(started, jan(6), jan(9), on27(4)), subs = Array.from({ length: 5 }, (_, i) => sub(`p${i + 1}`, on27(4) + i));
+  const once = r.apply(s, subs, on27(4, 13)); equal(r.trip(once).packed, 2); deepEqual(r.apply({ ...once, last: 1 }, subs, on27(4, 13)), once);
+});
+test('coming back early, changing and cancelling a trip', () => {
+  const s = r.endBreak(r.planTrip(started, jan(5), jan(9), on27(4)), on27(7)); equal(r.owed(s), 2); ok(r.locked(s, on27(7)));
+  equal(r.trip(r.endBreak(r.planTrip(started, jan(5), jan(9), on27(4)), on27(5))), null);
+  const one = r.planTrip(started, jan(5), jan(5), on27(4)); ok(!r.canPlanTrip(one, on27(5))); ok(!r.canPlanTrip(one, on27(6))); ok(r.canPlanTrip(solve(one, 4, 6), on27(6)));
+  const moved = r.planTrip(solve(r.planTrip(started, jan(8), jan(10), on27(4)), 5, 4), jan(9), jan(12), on27(5));
+  equal(moved.breaks.length, 1); equal(r.owed(moved), 2); equal(r.cancelTrip(moved, on27(5)).breaks.length, 0);
+});
+test('days off open the sites, cost nothing, and ask for one after', () => {
+  let s = r.takeCare(started, jan(4), 2);
+  ok(!r.locked(s, on27(4))); equal(r.leftToday(s, on27(5)), 0); equal(r.owed(s), 0); ok(r.locked(s, on27(6))); equal(r.leftToday(s, on27(6)), 1);
+  s = solve(s, 1, 6); ok(!r.locked(s, on27(6))); equal(r.leftToday(s, on27(7)), 3);
+  const long = r.takeCare(started, jan(4), 50); equal(long.breaks[0].to, jan(8)); equal(r.takeCare(long, jan(4), 50), long);
+});
+test('where a request starts, and when to ask again', () => {
+  equal(r.careFrom(started, on27(4)), jan(4)); equal(r.careFrom(solve(started, 3, 4), on27(4)), jan(5)); equal(r.careFrom(r.takeCare(started, jan(4), 3), on27(5)), jan(7));
+  const s = r.takeCare(started, jan(4), 5); ok(!r.canAskCare(s, on27(4))); ok(r.canAskCare(s, on27(7)));
+  const t = r.takeCare(r.takeCare(started, jan(1), 3), jan(20), 2); equal(r.careTaken(t, on27(20)), 5); equal(r.careTaken(t, on27(31)), 4);
+});
+test('the streak steps over breaks', () => {
+  const s = solve(solve(started, 3, 1), 3, 2); equal(r.streak(s, on27(6)), 0);
+  const cared = r.takeCare(s, jan(3), 3); equal(r.streak(cared, on27(6)), 2); equal(r.streak(solve(cared, 1, 6), on27(6)), 3);
+  equal(r.streak(r.planTrip(solve(solve(started, 3, 3), 3, 4), jan(5), jan(12), on27(4)), on27(13)), 2);
+  const days = (...d) => ({ ...started, doneDays: d.map(on) });
+  deepEqual([days(), days(25, 26, 28), days(26, 27), days(26), days(25), days(24, 25, 28)].map(x => rules.streak(x, at(28, 10))), [0, 3, 2, 1, 0, 1]);
+});
+test('days off on a trip are free', () => {
+  const s = r.takeCare(solve(r.planTrip(started, jan(5), jan(9), on27(4)), 3, 4), jan(6), 3);
+  equal(r.breakToday(s, on27(7)).why, 'CARE'); equal(r.owed(s), 2); equal(r.breakToday(s, on27(9)).why, 'TRIP');
+});
