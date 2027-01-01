@@ -66,7 +66,8 @@ class BreakActivity : Activity() {
         }
         if (on == null) return card(
             text("Need a few days off?", 20f, face = Face.MEDIUM),
-            text("Your partner decides. If they say yes, your apps open, reminders stop and there's nothing to make up. The first day back asks for one problem.", 15f, R.color.ash).top(8),
+            text(if (c.real.isEmpty()) "When you're unwell or needed at home, you can take up to ${Rules.ALONE} days in any 30. Your apps open, reminders stop and there's nothing to make up. The first day back asks for one problem. A partner can approve more."
+                else "Your partner decides. If they say yes, your apps open, reminders stop and there's nothing to make up. The first day back asks for one problem.", 15f, R.color.ash).top(8),
         ).apply { askButton(c, rules, now) }
         return card(
             text("Take care", 20f, face = Face.MEDIUM),
@@ -83,13 +84,20 @@ class BreakActivity : Activity() {
         val able = c.askable(today, store.firstPartner) { rules.day(it / 1000) }
         fun page(label: String) = addView(button(label, primary = false) { startActivity(Intent(this@BreakActivity, FriendsActivity::class.java)) }.top(20))
         fun note(s: String) = addView(text(s, 15f, R.color.ash).top(8))
-        if (c.refusedOn == today) note(if (able == null) "Someone said no today, so a new partner can't approve until tomorrow."
-            else "${able.name} said no today. You can explain and ask them again.")
+        if (c.refusedOn == today && able != null) note("${able.name} said no today. You can explain and ask them again.")
         when {
             able != null -> addView(button(if (more) "Ask ${able.name} for more days" else "Ask ${able.name}", primary = false) { pickDays(able) }.top(20))
             c.mustChoose -> page("Choose your partner")
-            c.partner != null -> { if (c.refusedOn != today) note("${c.partner!!.name} can approve from tomorrow."); page("See partner") }
-            else -> page("Add a partner")
+            c.partner != null -> { note("${c.partner!!.name} can approve from tomorrow."); page("See partner") }
+            else -> {
+                val left = rules.aloneLeft(store.state(), now)
+                when {
+                    !c.mayTakeAlone(today) -> note("You had a partner today, so you can take days yourself from tomorrow.")
+                    left == 0 -> note("You've taken your ${Rules.ALONE} days for now.")
+                    else -> addView(button(if (more) "Take more days" else "Take days off", primary = false) { takeDays(left) }.top(20))
+                }
+                addView(button("Add a partner", primary = false) { startActivity(Intent(this@BreakActivity, FriendsActivity::class.java)) }.top(if (left > 0 && c.mayTakeAlone(today)) 8 else 20))
+            }
         }
     }
 
@@ -98,6 +106,15 @@ class BreakActivity : Activity() {
         val from = store.rules.careFrom(store.state(), Store.now())
         choose("How many days?", "They start on ${from.short()}. ${friend.name} also sees how many days off you've had in the last 30.", days.map(::dayCount), -1) { i ->
             go { Friends.ask(this, friend, days[i]) }
+        }
+    }
+
+    /** Without a partner. */
+    private fun takeDays(left: Int) {
+        val from = store.rules.careFrom(store.state(), Store.now())
+        choose("How many days?", "They start on ${from.short()}. You have $left of ${Rules.ALONE} left. Come back early and you keep the rest.", (1..left).map(::dayCount), -1) { i ->
+            getSystemService(android.app.NotificationManager::class.java).cancel("ended", Friends.OTHER)
+            change { store.rules.takeAlone(it, i + 1, Store.now()) }
         }
     }
 

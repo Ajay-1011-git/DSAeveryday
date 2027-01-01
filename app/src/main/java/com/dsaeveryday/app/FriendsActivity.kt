@@ -181,7 +181,7 @@ class FriendsActivity : Activity() {
     }
 
     private fun leave() {
-        panel("Stop using this?", "This deletes your name, code, partner and requests online, and can't be undone. Without a partner, nobody can approve days off for you.") { d ->
+        panel("Stop using this?", "This deletes your name, code, partner and requests online, and can't be undone. Without a partner you can take ${Rules.ALONE} days off in any 30, from tomorrow if you have one now.") { d ->
             addView(button("Delete and stop", primary = false) { d.dismiss(); go { Friends.leave(this@FriendsActivity) } }.top(20))
             addView(button("Cancel") { d.dismiss() }.top(8))
         }
