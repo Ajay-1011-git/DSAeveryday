@@ -80,21 +80,30 @@ Blocks Instagram, YouTube, Reddit and other sites on your computer until today's
 1. [**Download the extension**](https://github.com/Ajay-1011-git/DSAeveryday/raw/main/DSA-Everyday-Browser.zip) and unzip it. Keep the folder somewhere it can stay, because the browser runs it from there.
 2. Open `chrome://extensions` (in Brave `brave://extensions`) and turn on **Developer mode** at the top right.
 3. Click **Load unpacked** and choose the **DSA Everyday Browser** folder.
-4. The setup page opens. Enter your LeetCode username, choose your list, goal and sites, and click **Start blocking**.
+4. The setup page opens. If you use the Android app, [link your phone](#link-your-phone). Otherwise enter your LeetCode username, choose your list, goal and sites, and click **Start blocking**.
 
 If you're signed in to LeetCode in that browser, your username is filled in and everything you've already solved is ticked off.
 
-**What's the same as in the app:** the daily goal, the 6 am start, two repeats a week, two 15-minute passes a week, skipping, and rules that only get easier once today is done.
+It follows the same rules as the app: the daily goal, the 6 am start, repeats, passes, skipping, trips, and days off that only your partner can approve.
 
-**What's different:**
+### Link your phone
 
-- It keeps its own settings and its own two passes, and doesn't know about trips or days off in the app.
+1. On your phone, open DSA Everyday, scroll down to **Browser** and tap **Get a code**.
+2. Enter it in the extension under **Link your phone**, during setup or in the settings. It works once, for 10 minutes.
+
+Your partner, their requests, days off, trips, passes, goal, list and progress are then the same on both, and you can change them on either. The two passes a week are shared. Blocked sites are chosen in the browser, blocked apps on the phone. Changes arrive within about two minutes, or at once when you open either one. **Unlink** on either side ends it; both keep their progress, and the partner stays on the phone.
+
+Without the app, open **Partner** in the extension to get a partner code of your own. Your partner can use the app or the extension.
+
+### Good to know
+
 - Add any other site in the settings. Mail, search, WhatsApp, banks, government and college sites can't be blocked.
 - Signing in to other sites with Google, Facebook or X still works, and so do Facebook messages and the videos inside NeetCode's own pages.
 - Private windows aren't blocked unless you turn on **Allow in Incognito** in the extension's details.
-- It doesn't update by itself. Download it again, replace the folder's contents and click the reload arrow on the extensions page. Your progress is kept.
+- It tells you when a new version is ready. Click **Update now**. The first time, choose the **DSA Everyday Browser** folder and allow changes to it. Your progress is kept. Brave doesn't allow this by default, so there you download the new version and replace the files yourself.
+- Updating from 1.0 has to be done by hand once: download it again, replace the folder's contents and click the reload arrow on the extensions page.
 
-It reads your public solutions from LeetCode and sends nothing anywhere else.
+It reads your public solutions from LeetCode. Only if you use a partner or link your phone does it send anything else: what the **Partner** section lists, and the shared record of your settings and progress, which only your own phone and browser can read. Unlinking deletes that record.
 
 ## Lock and home screen
 
@@ -121,7 +130,7 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew testDebugUnitTest assembleRelea
 
 This also refreshes `DSA-Everyday.apk` and `latest.txt`. To release a new version, raise `versionCode` and `versionName` and write `whatsNew` in `app/build.gradle.kts`, rebuild, and push both files together. Installed apps look every six hours, and whenever the app is opened.
 
-The extension is in `browser/extension`. Test it with the first two commands, the second one in a real Chromium with a pretend internet, and refresh the download with the third:
+The extension is in `browser/extension`. Its rules and sharing are copies of `Rules.kt` and `Shared.kt`, so change both. Test it with the first two commands, the second one in a real Chromium with a pretend internet. To release a new version, raise `version` in `manifest.json`, write `browser/whats-new.txt`, run the third, and push `DSA-Everyday-Browser.zip` and `latest-browser.txt` together:
 
 ```bash
 node --test browser/test/*.test.mjs
