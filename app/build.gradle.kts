@@ -10,7 +10,7 @@ val env = rootProject.file(".env").takeIf { it.exists() }?.readLines().orEmpty()
     .filter { "=" in it && !it.startsWith("#") }.associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
 
 // Shown on the page that offers this version to people who have an older one. One or two short sentences.
-val whatsNew = "You can now link the browser extension on your computer. Your partner, days off, trips, passes and progress are then the same on both."
+val whatsNew = "No partner yet? When you're unwell or needed at home, you can now take up to 3 days off in any 30 yourself."
 
 android {
     namespace = "com.dsaeveryday.app"
@@ -20,8 +20,8 @@ android {
         applicationId = "com.dsaeveryday.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "2.5"
+        versionCode = 23
+        versionName = "2.6"
         buildConfigField("String", "LEETCODE_URL", "\"https://leetcode.com/graphql\"")
         // Where the app looks for new versions: GitHub's API, then its file server.
         buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/Ajay-1011-git/DSAeveryday/contents/\"")

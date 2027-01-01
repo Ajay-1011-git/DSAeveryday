@@ -1,4 +1,4 @@
-22
-2.5
-04f645f436e5a8c50f3fb653255b9686027ff54f9837c092e7e17104d35e9ae1
-You can now link the browser extension on your computer. Your partner, days off, trips, passes and progress are then the same on both.
+23
+2.6
+227a5be9f7354120031436ba5392fcca3f4fe97ebb3befed75833cde27e4c4eb
+No partner yet? When you're unwell or needed at home, you can now take up to 3 days off in any 30 yourself.
