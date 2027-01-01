@@ -16,6 +16,26 @@
         ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24"
       }
     },
+    "links": {
+      "$id": {
+        ".read": "auth != null && data.child('at').val() > now - 600000",
+        ".write": "auth != null && (!newData.exists() || !data.exists() || data.child('at').val() < now - 600000)",
+        ".validate": "$id.matches(/^[0-9a-f]{64}$/) && newData.hasChildren(['box', 'at'])",
+        "box": { ".validate": "newData.isString() && newData.val().length <= 4000" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "shared": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['rev', 'data'])",
+        "rev": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val() + 1)" },
+        "data": { ".validate": "newData.isString() && newData.val().length <= 500000" },
+        "$other": { ".validate": false }
+      }
+    },
     "box": {
       "$me": {
         ".read": "auth != null && auth.uid === $me",
